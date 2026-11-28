@@ -11,13 +11,16 @@ const TABS = [
 export default async function ShowsPage({ searchParams }: { searchParams?: Promise<{ tab?: string }> }) {
   const tz = await venueTimezone();
   const tab = ((await searchParams) || {}).tab || 'upcoming';
-  const now = new Date().toISOString();
+  // The same six-hour window as Tonight: a show that started tonight stays under Upcoming, and one that ran
+  // without anyone ending it moves to Past, where it can still be closed. No show is ever missing from every tab.
+  const now = new Date(Date.now() - 6 * 3600000).toISOString();
+  const live = ['on_sale', 'sold_out', 'doors_open', 'in_progress'];
   const where: any = tab === 'draft' ? { status: { equals: 'draft' } }
     : tab === 'sold_out' ? { status: { equals: 'sold_out' } }
     : tab === 'cancelled' ? { status: { equals: 'cancelled' } }
-    : tab === 'past' ? { status: { in: ['completed', 'settled'] } }
-    : { startsAt: { gte: now }, status: { in: ['on_sale', 'sold_out', 'doors_open', 'in_progress'] } };
-  const counts = await q<any>(`{ draft: showsCount(where: { status: { equals: draft } }) upcoming: showsCount(where: { startsAt: { gte: "${now}" }, status: { in: [on_sale, sold_out, doors_open, in_progress] } }) sold_out: showsCount(where: { status: { equals: sold_out } }) past: showsCount(where: { status: { in: [completed, settled] } }) cancelled: showsCount(where: { status: { equals: cancelled } }) }`);
+    : tab === 'past' ? { OR: [{ status: { in: ['completed', 'settled'] } }, { startsAt: { lt: now }, status: { in: live } }] }
+    : { startsAt: { gte: now }, status: { in: live } };
+  const counts = await q<any>(`{ draft: showsCount(where: { status: { equals: draft } }) upcoming: showsCount(where: { startsAt: { gte: "${now}" }, status: { in: [on_sale, sold_out, doors_open, in_progress] } }) sold_out: showsCount(where: { status: { equals: sold_out } }) past: showsCount(where: { OR: [{ status: { in: [completed, settled] } }, { startsAt: { lt: "${now}" }, status: { in: [on_sale, sold_out, doors_open, in_progress] } }] }) cancelled: showsCount(where: { status: { equals: cancelled } }) }`);
   const { shows } = await q<any>(
     `query($where: ShowWhereInput!) { shows(where: $where, orderBy: { startsAt: ${tab === 'past' ? 'desc' : 'asc'} }, take: 60) { id title startsAt status ageRestriction capacity soldCount remaining room { name } lineup(where: { status: { in: [confirmed, performed] } }, orderBy: { position: asc }, take: 6) { comedian { stageName } } } }`,
     { where },

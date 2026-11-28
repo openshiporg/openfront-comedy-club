@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { btnPrimary, card, sectionTitle } from './ui';
+import { card, sectionTitle } from './ui';
 
 export type FinderShow = { id: string; title: string; when: string; day: string; age: string; room: string; from: string; kind: string };
 
@@ -31,7 +31,6 @@ export function ShowFinder({ shows, days }: { shows: FinderShow[]; days: string[
           ))}
           {!hits.length ? <li className="py-3 text-sm text-neutral-500">No shows match.</li> : null}
         </ul>
-        <a href="#find" className={`${btnPrimary} w-full`} onClick={(e) => e.preventDefault()}>{hits.length} {hits.length === 1 ? 'show' : 'shows'}</a>
       </div>
     </section>
   );

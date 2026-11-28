@@ -19,7 +19,7 @@ export function RefundPanel({ orderId, remainingTickets, totalCents, keptWeights
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5">
         {remainingTickets.map((t) => (
-          <button key={t.id} type="button" aria-pressed={picked.includes(t.id)} onClick={() => setPicked((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={`rounded-md border px-2 py-1 font-mono text-xs ${picked.includes(t.id) ? 'border-primary bg-primary/10' : ''}`}>{t.code}</button>
+          <button key={t.id} type="button" aria-pressed={picked.includes(t.id)} onClick={() => setPicked((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={`min-h-11 rounded-md border px-3 font-mono text-xs ${picked.includes(t.id) ? 'border-primary bg-primary/10' : ''}`}>{t.code}</button>
         ))}
       </div>
       <p className="text-xs text-muted-foreground">{picked.length ? `${picked.length} tickets selected` : 'No tickets selected refunds every remaining ticket.'}</p>

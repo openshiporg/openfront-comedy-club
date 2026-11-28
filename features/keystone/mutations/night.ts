@@ -169,7 +169,9 @@ export async function closeShow(_: any, a: any, c: any) {
   requirePermission(c, 'canManagePayouts');
   return command(c, 'closeShow', a, async tx => {
     const show = await tx.show.findUnique({ where: { id: a.showId }, include: { settlement: true, lineup: true, run: true } });
-    if (!show || !['in_progress', 'completed', 'doors_open'].includes(show.status)) throw new Error('Show cannot be closed');
+    // A night nobody opened at the door can still be closed once it has started.
+    const ranUnopened = !!show && ['on_sale', 'sold_out'].includes(show.status) && show.startsAt <= new Date();
+    if (!show || !(['in_progress', 'completed', 'doors_open'].includes(show.status) || ranUnopened)) throw new Error('Show cannot be closed');
     if (show.settlement?.status === 'closed') throw new Error('Settlement already closed');
     if (await tx.check.count({ where: { showId: show.id, status: { in: ['open', 'presented'] } } })) throw new Error('Close all checks first');
     if (await tx.ticketOrder.count({ where: { showId: show.id, status: 'pending_payment' } }) || await tx.inventoryHold.count({ where: { showId: show.id, status: 'active' } })) throw new Error('Resolve pending payments and holds first');
