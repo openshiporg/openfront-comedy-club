@@ -20,8 +20,9 @@ export default async function PoliciesPage() {
         <h2 className={h2}>Refunds and cancellations</h2>
         <div className={body}>
           {hours > 0
-            ? <p>You can cancel an order yourself, for a full refund to the card you paid with, up to {hours} {hours === 1 ? 'hour' : 'hours'} before the show starts. Open <Link className="underline underline-offset-4" href="/lookup">Find my order</Link> or My tickets and choose Cancel.</p>
+            ? <p>You can cancel an order yourself, for a full refund to the card you paid with, up to {hours} {hours === 1 ? 'hour' : 'hours'} before the show starts. Open Find my order or My tickets and choose Cancel.</p>
             : <p>Orders cannot be cancelled online. Ask the venue about a refund.</p>}
+          {hours > 0 ? <p><Link className={link} href="/lookup">Find my order</Link></p> : null}
           <p>After that, refunds are at the venue&apos;s discretion. Ask at the door or contact us.</p>
           <p>If we cancel a show, every ticket for it is refunded in full.</p>
           <p>Refunds go back to the original card. Your bank decides how fast it appears, usually within 5 to 10 business days.</p>

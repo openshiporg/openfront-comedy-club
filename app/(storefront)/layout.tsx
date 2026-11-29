@@ -25,7 +25,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       </div>
       <footer className="mx-auto max-w-6xl border-t border-neutral-200 px-4 py-6 text-sm text-neutral-600">
         <nav aria-label="Policies and help" className="flex flex-wrap gap-x-5">
-          {foot.map(([href, text]) => <Link key={href} href={href} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{text}</Link>)}
+          {foot.map(([href, text]) => <Link key={href} href={href} className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline">{text}</Link>)}
         </nav>
         {venue ? <p className="mt-2">{[venue.name, venue.address, venue.contactPhone, venue.contactEmail].filter(Boolean).join(' · ')}</p> : null}
       </footer>
