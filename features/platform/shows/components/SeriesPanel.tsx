@@ -47,7 +47,7 @@ export function SeriesPanel({ cancelling, cancelDone, canRepeat, showId, groupId
           <label className="block text-sm">Shows<input type="number" min={1} max={26} className={input} value={count} onChange={(e) => { setCount(e.target.value); reset(); }} /></label>
           <label className="block text-sm">Days apart<input type="number" min={1} max={60} className={input} value={every} onChange={(e) => { setEvery(e.target.value); reset(); }} /></label>
           <label className="col-span-2 block text-sm">Start time (blank keeps {startTime})<input type="time" className={input} value={time} onChange={(e) => { setTime(e.target.value); reset(); }} /></label>
-          <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={lineup} onChange={(e) => { setLineup(e.target.checked); reset(); }} />Also copy the lineup as new offers</label>
+          <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm"><input type="checkbox" className="size-6 shrink-0" checked={lineup} onChange={(e) => { setLineup(e.target.checked); reset(); }} />Also copy the lineup as new offers</label>
           <label className="col-span-2 block text-sm">Series name (optional)<input className={input} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -970,6 +970,8 @@ model Venue {
   serviceFeeBps          Int?     @default(0)
   taxBps                 Int?     @default(0)
   policies               String   @default("")
+  contactEmail           String   @default("")
+  contactPhone           String   @default("")
   rooms                  Room[]   @relation("Room_venue")
   createdAt              DateTime @default(now())
   updatedAt              DateTime @default(now()) @updatedAt

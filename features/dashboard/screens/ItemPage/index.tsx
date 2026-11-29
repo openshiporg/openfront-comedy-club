@@ -5,6 +5,7 @@
 
 import { getItemAction } from '../../actions/getItemAction'
 import { getListByPath } from '../../actions/getListByPath'
+import { requireRawListAccess } from '../../lib/rawListGate'
 import { getAdminMetaAction, getItemValidationAction } from '../../actions'
 import { notFound } from 'next/navigation'
 import { ItemPageClient } from './ItemPageClient'
@@ -21,6 +22,7 @@ export async function ItemPage({ params }: ItemPageParams) {
   const listKey = resolvedParams.listKey
   const itemId = resolvedParams.id
 
+  await requireRawListAccess(listKey, itemId)
   const list = await getListByPath(listKey)
 
   // A list hidden from this role (its query access is denied) does not exist for them.

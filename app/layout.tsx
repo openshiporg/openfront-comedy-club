@@ -17,7 +17,7 @@ import { gqlCall } from "@/features/storefront/lib/data";
 export async function generateMetadata(): Promise<Metadata> {
   const r = await gqlCall<{ storeLogo: { name: string } }>("{ storeLogo { name } }");
   const name = (r.ok && r.data.storeLogo?.name) || "Openfront Comedy Club";
-  return { title: name, description: `Shows, tickets and open mics at ${name}.` };
+  return { title: { default: `${name} · Comedy shows and tickets`, template: `%s | ${name}` }, description: `Shows, tickets and open mics at ${name}.` };
 }
 
 export default function RootLayout({

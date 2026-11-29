@@ -5,7 +5,7 @@ import { Initials } from '@/features/storefront/components/Initials';
 import { card } from '@/features/storefront/components/ui';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Comedians' };
+export const metadata = { title: 'Comedians', description: 'The comedians on our upcoming lineups, with a link to each next show.' };
 
 export default async function ComediansPage() {
   const { comedians } = await venueContent();

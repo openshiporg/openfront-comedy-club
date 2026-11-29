@@ -1,6 +1,8 @@
 import { CheckoutForm } from '@/features/storefront/components/CheckoutForm';
 import { myTickets } from '@/features/storefront/lib/account';
 
+export const metadata = { title: 'Checkout', robots: { index: false } };
+
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ hold?: string }> }) {
   const { hold } = await searchParams;
   const me = hold ? await myTickets() : null;

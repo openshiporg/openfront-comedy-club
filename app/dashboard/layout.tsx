@@ -8,7 +8,7 @@ import { gqlCall } from "@/features/storefront/lib/data";
 export async function generateMetadata(): Promise<Metadata> {
   const r = await gqlCall<{ storeLogo: { name: string } }>("{ storeLogo { name } }");
   const name = (r.ok && r.data.storeLogo?.name) || "Openfront Comedy Club";
-  return { title: `${name} staff`, description: `Staff dashboard for ${name}.` };
+  return { title: { absolute: `${name} staff` }, description: `Staff dashboard for ${name}.` };
 }
 
 export default function DashboardLayout({

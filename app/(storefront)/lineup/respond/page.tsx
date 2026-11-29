@@ -1,6 +1,7 @@
 import { SlotResponse } from '@/features/storefront/components/SlotResponse';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Your lineup slot', robots: { index: false } };
 
 export default async function RespondPage({ searchParams }: { searchParams: Promise<{ slot?: string }> }) {
   const { slot } = await searchParams;

@@ -15,7 +15,7 @@ const amountText = (a: any) => a.amount === null ? null : a.actionType === 'comp
 
 export default async function ApprovalsPage() {
   const tz = await venueTimezone();
-  const { managerApprovals } = await q<any>(`{ managerApprovals(orderBy: { requestedAt: desc }, take: 100) { id actionType targetId reason amount status requestedAt expiresAt requestedBy { name } approvedBy { name } } }`);
+  const { managerApprovals, authenticatedItem: me } = await q<any>(`{ authenticatedItem { ... on User { id } } managerApprovals(orderBy: { requestedAt: desc }, take: 100) { id actionType targetId reason amount status requestedAt expiresAt requestedBy { id name } approvedBy { name } } }`);
   // name what each request is about: the order for a refund, the show for a comp
   const ids = (type: string) => [...new Set<string>(managerApprovals.filter((a: any) => a.actionType === type).map((a: any) => a.targetId))];
   const [orders, shows] = await Promise.all([
@@ -40,7 +40,7 @@ export default async function ApprovalsPage() {
         <p className="break-words text-sm text-muted-foreground">“{a.reason}”</p>
         <Meta>Asked by {a.requestedBy?.name || 'staff'} · {when(a.requestedAt, tz)}{a.approvedBy?.name ? ` · approved by ${a.approvedBy.name}` : ''}{state === 'pending' || state === 'approved' ? ` · good until ${when(a.expiresAt, tz, 'time')}` : ''}</Meta>
       </div>
-      <div className="flex flex-wrap items-center gap-2"><Status value={state} text={STATE[state]} />{state === 'pending' ? <ActionButton op="approveRequest" vars={{ approvalId: a.id }}>Approve</ActionButton> : null}</div>
+      <div className="flex flex-wrap items-center gap-2"><Status value={state} text={STATE[state]} />{state === 'pending' ? (a.requestedBy?.id && a.requestedBy.id === me?.id ? <Meta>Another manager has to approve this.</Meta> : <ActionButton op="approveRequest" vars={{ approvalId: a.id }}>Approve</ActionButton>) : null}</div>
     </Row>;
   }) : <Empty>No approval requests.</Empty>}</Page>;
 }

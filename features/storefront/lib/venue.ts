@@ -14,9 +14,19 @@ export const venueTimeZone = cache(async (): Promise<string> => {
   }
 });
 
+/** Hours before a show that a guest can still cancel for a refund themselves. Server only. */
+export const selfCancelHours = cache(async (): Promise<number> => {
+  try {
+    const s = await keystoneContext.prisma.venueSettings.findFirst({ select: { refundWindowHours: true } });
+    return s?.refundWindowHours ?? 24;
+  } catch {
+    return 24;
+  }
+});
+
 export type PublicComedian = { id: string; stageName: string; homeCity: string; headshot: string | null; nextShowId: string; headliner: boolean };
 export type PublicMenuItem = { id: string; name: string; category: string; priceCents: number; image: string | null };
-export type PublicVenue = { name: string; address: string; policies: string; drinkMinimumItems: number; defaultAgeRestriction: string };
+export type PublicVenue = { name: string; address: string; policies: string; drinkMinimumItems: number; defaultAgeRestriction: string; contactEmail: string; contactPhone: string };
 
 type SlotRow = { role: string; position: number | null; show: { id: string; startsAt: string } | null; comedian: { id: string; stageName: string; homeCity: string; headshot: { url: string } | null } | null };
 type MenuRow = { id: string; name: string; category: string; priceCents: number | null; image: { url: string } | null };
@@ -33,7 +43,7 @@ export async function venueContent(): Promise<{ comedians: PublicComedian[]; lin
         query: 'role position show { id startsAt } comedian { id stageName homeCity headshot { url } }',
       }) as Promise<readonly SlotRow[]>,
       q.MenuItem.findMany({ where: { active: { equals: true } }, orderBy: [{ category: 'asc' }, { name: 'asc' }], take: 200, query: 'id name category priceCents image { url }' }) as Promise<readonly MenuRow[]>,
-      q.Venue.findMany({ take: 1, query: 'name address policies drinkMinimumItems defaultAgeRestriction' }) as Promise<readonly PublicVenue[]>,
+      q.Venue.findMany({ take: 1, query: 'name address policies drinkMinimumItems defaultAgeRestriction contactEmail contactPhone' }) as Promise<readonly PublicVenue[]>,
     ]);
     const lineups: Record<string, string[]> = {};
     const byId = new Map<string, PublicComedian & { at: string }>();

@@ -7,6 +7,15 @@ import { HoldForm } from '@/features/storefront/components/HoldForm';
 
 export const dynamic = 'force-dynamic';
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [r, zone] = await Promise.all([gqlCall<{ showAvailability: any }>(SHOW_AVAILABILITY, { id }), venueTimeZone()]);
+  if (!r.ok) return { title: 'Show' };
+  const s = r.data.showAvailability;
+  const at = showTime(s.startsAt, 'full', zone);
+  return { title: `${s.title} · ${at}`, description: `Tickets for ${s.title}, ${at}${s.room?.name ? ` in the ${s.room.name}` : ''}.` };
+}
+
 export default async function ShowPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const r = await gqlCall<{ showAvailability: any }>(SHOW_AVAILABILITY, { id });

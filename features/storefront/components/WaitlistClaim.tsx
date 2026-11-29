@@ -21,7 +21,7 @@ export function WaitlistClaim({ holdKey }: { holdKey: string }) {
     });
   }, [holdKey]);
   if (state.kind === 'loading') return <p className="text-sm text-muted-foreground">Checking your offer.</p>;
-  if (state.kind === 'error') return <p role="alert" className="text-sm">{state.message} <a className="underline" href="/">Browse shows</a>.</p>;
+  if (state.kind === 'error') return <p role="alert" className="text-sm">{state.message} <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/">Browse shows</a>.</p>;
   const o = state.o;
   return (
     <div className="space-y-3">

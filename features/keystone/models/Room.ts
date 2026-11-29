@@ -10,4 +10,4 @@ export const Room = domainList({
   sections: relationship({ref:'Section.room',many:true}),
   shows: relationship({ref:'Show.room',many:true}),
   templates: relationship({ref:'ShowTemplate.room',many:true}),
-}, 'canManageSettings', false);
+}, 'canManageSettings', false, false, undefined, ['canManageShows']);

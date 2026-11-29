@@ -5376,6 +5376,8 @@ type Venue {
   serviceFeeBps: Int
   taxBps: Int
   policies: String
+  contactEmail: String
+  contactPhone: String
   rooms(where: RoomWhereInput! = {}, orderBy: [RoomOrderByInput!]! = [], take: Int, skip: Int! = 0, cursor: RoomWhereUniqueInput): [Room!]
   roomsCount(where: RoomWhereInput! = {}): Int
   createdAt: DateTime
@@ -5400,6 +5402,8 @@ input VenueWhereInput {
   serviceFeeBps: IntNullableFilter
   taxBps: IntNullableFilter
   policies: StringFilter
+  contactEmail: StringFilter
+  contactPhone: StringFilter
   rooms: RoomManyRelationFilter
   createdAt: DateTimeFilter
   updatedAt: DateTimeFilter
@@ -5422,6 +5426,8 @@ input VenueOrderByInput {
   serviceFeeBps: OrderDirection
   taxBps: OrderDirection
   policies: OrderDirection
+  contactEmail: OrderDirection
+  contactPhone: OrderDirection
   createdAt: OrderDirection
   updatedAt: OrderDirection
 }
@@ -5436,6 +5442,8 @@ input VenueUpdateInput {
   serviceFeeBps: Int
   taxBps: Int
   policies: String
+  contactEmail: String
+  contactPhone: String
   rooms: RoomRelateToManyForUpdateInput
   createdAt: DateTime
   updatedAt: DateTime
@@ -5463,6 +5471,8 @@ input VenueCreateInput {
   serviceFeeBps: Int
   taxBps: Int
   policies: String
+  contactEmail: String
+  contactPhone: String
   rooms: RoomRelateToManyForCreateInput
   createdAt: DateTime
   updatedAt: DateTime

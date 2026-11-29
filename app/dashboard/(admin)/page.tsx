@@ -16,6 +16,8 @@ export default async function Page() {
     const slug = item.href.split("/platform/")[1]?.split(/[/?#]/)[0];
     if (slug && canUsePlatformPage(slug, lists, viewer)) redirect(`/dashboard${item.href}`);
   }
-  const first = lists.find((list) => !list.isHidden);
+  // The raw record pages are for the owner only (see rawListGate).
+  const owner = (viewer as { role?: { canManageRoles?: boolean | null } | null } | null)?.role?.canManageRoles === true;
+  const first = owner ? lists.find((list) => !list.isHidden) : undefined;
   redirect(first ? `/dashboard/${first.path}` : "/dashboard/no-access");
 }

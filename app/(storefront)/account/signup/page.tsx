@@ -3,7 +3,7 @@ import { myTickets } from '@/features/storefront/lib/account';
 import { SignUpForm } from '@/features/storefront/components/AccountForms';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Create an account' };
+export const metadata = { title: 'Create an account', description: 'Create an account to keep your tickets in one place.' };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;

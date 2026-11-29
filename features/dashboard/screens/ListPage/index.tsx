@@ -7,6 +7,7 @@
 import { PUBLIC_REQUEST_ERROR } from '@/features/dashboard/lib/security';
 import { getListItemsAction } from '../../actions/getListItemsAction'
 import { getListByPath } from '../../actions/getListByPath'
+import { requireRawListAccess } from '../../lib/rawListGate'
 import { getAdminMetaAction } from '../../actions'
 import { buildOrderByClause } from '../../lib/buildOrderByClause'
 import { buildWhereClause } from '../../lib/buildWhereClause'
@@ -30,6 +31,7 @@ export async function ListPage({ params, searchParams }: PageProps) {
   );
 
   // Get the list by path using our cached function
+  await requireRawListAccess(listKeyParam)
   const list = await getListByPath(listKeyParam);
 
   // A list hidden from this role (its query access is denied) does not exist for them.

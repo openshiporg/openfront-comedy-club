@@ -4,7 +4,7 @@ import { price } from '@/features/storefront/lib/format';
 import { card, sectionTitle } from '@/features/storefront/components/ui';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Food & drinks' };
+export const metadata = { title: 'Food & drinks', description: 'The food and drink menu served at your table during the show.' };
 
 const GROUPS = [['drink', 'Drinks'], ['food', 'Food'], ['na', 'Non-alcoholic']] as const;
 

@@ -89,7 +89,7 @@ export function DoorScanner({ showId, startsAt, endsAt }: { showId: string; star
           className="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 font-mono text-base sm:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           autoCapitalize="characters" autoComplete="off" spellCheck={false}
         />
-        <Button type="submit" variant="outline" disabled={pending} className="h-10">Check in</Button>
+        <Button type="submit" variant="outline" disabled={pending} className="h-11">Check in</Button>
       </div>
       <CameraScan onCode={checkIn} />
       {!online || queue.length ? (

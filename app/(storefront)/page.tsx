@@ -57,7 +57,7 @@ export default async function Home() {
             </div>
             <div className="flex flex-wrap items-end justify-between gap-4 p-5">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Featured show</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Featured show</p>
                 <h2 className="text-xl font-semibold tracking-tight">{feat.title}</h2>
                 <p className="text-sm text-neutral-500">{showTime(feat.startsAt, 'date', zone)} · {times(feat)}</p>
                 <p className="text-sm text-neutral-500">{[feat.room?.name, ageLabel(feat.ageRestriction)].filter(Boolean).join(' · ')}</p>

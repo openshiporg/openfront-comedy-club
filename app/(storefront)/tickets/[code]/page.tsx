@@ -3,6 +3,7 @@ import { keystoneContext } from '@/features/keystone/context';
 import { HolderTicket } from '@/features/storefront/components/HolderTicket';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Your ticket', robots: { index: false } };
 
 export default async function TicketPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;

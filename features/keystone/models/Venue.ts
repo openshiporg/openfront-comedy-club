@@ -11,5 +11,7 @@ export const Venue = domainList({
   serviceFeeBps: integer({defaultValue:0}),
   taxBps: integer({defaultValue:0}),
   policies: text(),
+  contactEmail: text(),
+  contactPhone: text(),
   rooms: relationship({ref:'Room.venue',many:true}),
 }, 'canManageSettings', false);

@@ -6,7 +6,7 @@ import { price, showTime } from '@/features/storefront/lib/format';
 import { btnOutline, btnSoft, card } from '@/features/storefront/components/ui';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'My tickets' };
+export const metadata = { title: 'My tickets', description: 'Sign in to see your orders and tickets.' };
 
 const STATUS: Record<string, string> = { paid: 'Paid', partially_refunded: 'Partly refunded', refunded: 'Refunded', cancelled: 'Cancelled', comp: 'Guest list' };
 const TICKET: Record<string, string> = { valid: 'Valid', checked_in: 'Checked in', void: 'Void', refunded: 'Refunded', transferred: 'Passed on' };
