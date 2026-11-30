@@ -96,13 +96,13 @@ export default async function ShowDetailPage({ params }: { params: Promise<{ id:
         )) : <Empty>No lineup yet.</Empty>}
       </Section>
 
-      {show.holds.length ? <Section title="Active holds">{show.holds.map((h: any) => <Row key={h.id}><span className="font-mono text-xs">{h.holdKey}</span><Meta>{h.lines?.length > 1 ? h.lines.map((l: any) => `${l.quantity} ${l.priceTier?.name}`).join(' + ') : `${h.quantity} tickets`} · expires {when(h.expiresAt, tz, 'time')}</Meta></Row>)}</Section> : null}
+      {show.holds.length ? <Section title="Active holds">{show.holds.map((h: any) => <Row key={h.id}><span className="font-mono text-xs">{h.holdKey}</span><Meta>{h.lines?.length > 1 ? h.lines.map((l: any) => `${l.quantity} ${l.priceTier?.name}`).join(' + ') : `${h.quantity} ticket${(h.quantity) === 1 ? '' : 's'}`} · expires {when(h.expiresAt, tz, 'time')}</Meta></Row>)}</Section> : null}
 
       {!['draft', 'cancelled', 'completed', 'settled'].includes(show.status) ? <Section title="Issue comp"><CompForm showId={show.id} tiers={show.tiers} threshold={venueSettingsItems[0]?.compApprovalQuantity ?? 4} /></Section> : null}
       <Section title="Orders">
         {show.orders.length ? show.orders.map((o: any) => (
           <Row key={o.id} href={`/dashboard/platform/orders/${o.id}`}>
-            <span className="min-w-0"><span className="font-mono text-xs">{o.orderNumber}</span> <span className="font-medium">{o.name}</span> <Meta>{o.partySize} guests</Meta></span>
+            <span className="min-w-0"><span className="font-mono text-xs">{o.orderNumber}</span> <span className="font-medium">{o.name}</span> <Meta>{o.partySize} guest{(o.partySize) === 1 ? '' : 's'}</Meta></span>
             <span className="inline-flex items-center gap-3"><Meta>{money(o.totalCents)}</Meta><Status value={o.status} /></span>
           </Row>
         )) : <Empty>No orders.</Empty>}

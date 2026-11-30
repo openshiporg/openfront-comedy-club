@@ -33,7 +33,7 @@ export function CheckPanel({ check, menu }: { check: { id: string; status: strin
         <span className="font-medium">{check.seat}</span>
         <Status value={check.status} />
       </div>
-      <p className="text-xs text-muted-foreground">{have} of {check.minimumItemsRequired} minimum items · {check.guestCount} guests</p>
+      <p className="text-xs text-muted-foreground">{have} of {check.minimumItemsRequired} minimum items · {check.guestCount} guest{(check.guestCount) === 1 ? '' : 's'}</p>
       <div>{live.map((i) => <div key={i.id} className="flex justify-between gap-3 py-1 text-sm"><span className="min-w-0 break-words">{i.qty} × {i.name}</span><span className="font-mono text-xs">{money(i.qty * i.priceCents)}</span>{check.status === 'open' ? <button className="text-xs underline" onClick={() => setCorrection(i.id)}>Void</button> : null}</div>)}</div>
       {['open', 'presented'].includes(check.status) ? (
         <div className="flex flex-wrap items-center gap-2">

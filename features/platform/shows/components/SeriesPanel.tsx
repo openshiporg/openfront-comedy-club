@@ -55,7 +55,7 @@ export function SeriesPanel({ cancelling, cancelDone, canRepeat, showId, groupId
           {preview && !preview.problems ? <Button type="button" disabled={pending} onClick={() => start(async () => {
             const r = await runCommand('createShowSeries', { ...pattern(), name }, ['/dashboard/platform/shows']);
             if (r.ok) { setMessage(`${r.data.created} draft shows created`); setFirstId(r.data.showIds?.[0] || ''); setPreview(null); router.refresh(); } else fail(r.error);
-          })}>Create {preview.rows.length} shows</Button> : null}
+          })}>Create {preview.rows.length} show{(preview.rows.length) === 1 ? '' : 's'}</Button> : null}
         </div>
         {preview ? (
           <div className="space-y-1">
@@ -88,7 +88,7 @@ export function SeriesPanel({ cancelling, cancelDone, canRepeat, showId, groupId
             const edit: Record<string, unknown> = {};
             if (title.trim()) edit.title = title.trim(); if (note.trim()) edit.publicNote = note.trim(); if (age) edit.ageRestriction = age; if (cap) edit.capacity = Number(cap); if (newTime) edit.startTime = newTime;
             const r = await runCommand('editShowSeries', { groupId, edit }, ['/dashboard/platform/shows']);
-            if (r.ok) { setMessage(`${r.data.edited} shows updated${r.data.skipped ? `, ${r.data.skipped} past or closed left alone` : ''}`); setError(''); router.refresh(); } else fail(r.error);
+            if (r.ok) { setMessage(`${r.data.edited} show${(r.data.edited) === 1 ? '' : 's'} updated${r.data.skipped ? `, ${r.data.skipped} past or closed left alone` : ''}`); setError(''); router.refresh(); } else fail(r.error);
           })}>Apply to {futureCount} future show{futureCount === 1 ? '' : 's'}</Button>
           <div className="space-y-2 border-t pt-3">
             <label className="block text-sm">Reason for cancelling the series<input className={input} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>

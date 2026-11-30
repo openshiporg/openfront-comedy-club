@@ -22,7 +22,7 @@ export function RefundPanel({ orderId, remainingTickets, totalCents, keptWeights
           <button key={t.id} type="button" aria-pressed={picked.includes(t.id)} onClick={() => setPicked((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={`min-h-11 rounded-md border px-3 font-mono text-xs ${picked.includes(t.id) ? 'border-primary bg-primary/10' : ''}`}>{t.code}</button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">{picked.length ? `${picked.length} tickets selected` : 'No tickets selected refunds every remaining ticket.'}</p>
+      <p className="text-xs text-muted-foreground">{picked.length ? `${picked.length} ticket${(picked.length) === 1 ? '' : 's'} selected` : 'No tickets selected refunds every remaining ticket.'}</p>
       <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" className="h-11 w-full rounded-md border bg-background px-3 text-base sm:text-sm" />
       <p className="text-sm">Refund amount: ${(amount / 100).toFixed(2)}</p>
       {amount > threshold ? <ApprovalControl actionType="refund_payment" targetId={orderId} amount={amount} reason={reason} onApproval={setApproval} /> : null}

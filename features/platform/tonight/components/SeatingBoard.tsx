@@ -69,7 +69,7 @@ export function SeatingBoard({ showId, tables, orders, seated = [] }: { showId: 
               onClick={() => start(async () => { setError(''); const r = await runCommand('moveParty', { assignmentId: party.id, tableIds: picked }); if (!r.ok) setError(r.error); else { setPicked([]); setPartyId(''); router.refresh(); } })}>Move party</button>
             <button type="button" disabled={pending || party.openCheck} className={pillClass + ' border'}
               onClick={() => { if (!window.confirm(`Unseat ${party.name} and free ${party.tableLabels.join(', ')}?`)) return; start(async () => { setError(''); const r = await runCommand('unseatParty', { assignmentId: party.id }); if (!r.ok) setError(r.error); else { setPicked([]); setPartyId(''); router.refresh(); } }); }}>Unseat</button>
-            <span className="text-xs text-muted-foreground">{picked.length ? `${seats} of ${party.partySize} seats chosen` : party.openCheck ? 'Open check: move only' : ''}</span>
+            <span className="text-xs text-muted-foreground">{picked.length ? `${seats} of ${party.partySize} seat${(party.partySize) === 1 ? '' : 's'} chosen` : party.openCheck ? 'Open check: move only' : ''}</span>
           </div>
           {error ? <p role="alert" className="text-xs text-red-600">{error}</p> : null}
         </div>
@@ -86,7 +86,7 @@ export function SeatingBoard({ showId, tables, orders, seated = [] }: { showId: 
                 if (!r.ok) setError(r.error); else { setPicked([]); router.refresh(); }
               })}
             >Seat party</button>
-            <span className="text-xs text-muted-foreground">{seats} of {order?.partySize ?? 0} seats chosen</span>
+            <span className="text-xs text-muted-foreground">{seats} of {order?.partySize ?? 0} seat{(order?.partySize ?? 0) === 1 ? '' : 's'} chosen</span>
           </div>
           {error ? <p role="alert" className="text-xs text-red-600">{error}</p> : null}
         </div>

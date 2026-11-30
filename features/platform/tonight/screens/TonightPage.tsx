@@ -73,7 +73,7 @@ export default async function TonightPage({ searchParams }: { searchParams?: Pro
       <Section title="Open checks">
         {show.checks.length ? show.checks.map((c: any) => (
           <Row key={c.id}>
-            <span className="min-w-0"><span className="font-medium">{(c.seatingAssignment?.tables || []).map((t: any) => t.label).join(', ') || 'Table'}</span> <Meta>{c.guestCount} guests · {c.minimumItemsMet ? 'minimum met' : 'minimum open'}</Meta></span>
+            <span className="min-w-0"><span className="font-medium">{(c.seatingAssignment?.tables || []).map((t: any) => t.label).join(', ') || 'Table'}</span> <Meta>{c.guestCount} guest{(c.guestCount) === 1 ? '' : 's'} · {c.minimumItemsMet ? 'minimum met' : 'minimum open'}</Meta></span>
             <span className="inline-flex items-center gap-3"><Status value={c.status} />{can.shows ? <Link className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" href={`/dashboard/platform/shows/${show.id}?check=${c.id}`}>Open</Link> : null}</span>
           </Row>
         )) : <Empty>No open checks.</Empty>}

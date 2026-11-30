@@ -19,7 +19,7 @@ export default async function CustomersPage({ searchParams }: { searchParams?: P
     <Page title="Customers">
       <SearchBox q={term} placeholder="Name or email" />
       {rows.length ? rows.slice(0, shown).map(([email, c]) => (
-        <Row key={email}><span className="min-w-0"><span className="block font-medium">{c.name}</span><Meta>{email}</Meta></span><span className="text-right"><span className="block font-mono text-xs">{money(c.spent)}</span><Meta>{c.orders} orders · {c.guests} guests</Meta></span></Row>
+        <Row key={email}><span className="min-w-0"><span className="block font-medium">{c.name}</span><Meta>{email}</Meta></span><span className="text-right"><span className="block font-mono text-xs">{money(c.spent)}</span><Meta>{c.orders} orders · {c.guests} guest{(c.guests) === 1 ? '' : 's'}</Meta></span></Row>
       )) : <Empty>{term ? `No customers match “${term}”.` : 'No customers yet.'}</Empty>}
       {rows.length > shown ? <MoreLink shown={shown} total={rows.length} href={`/dashboard/platform/customers?${new URLSearchParams({ ...(term ? { q: term } : {}), n: String(shown + 100) })}`} /> : null}
     </Page>

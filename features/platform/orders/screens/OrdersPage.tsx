@@ -19,7 +19,7 @@ export default async function OrdersPage({ searchParams }: { searchParams?: Prom
       <div>
         {ticketOrders.length ? ticketOrders.map((o: any) => (
           <Row key={o.id} href={`/dashboard/platform/orders/${o.id}`}>
-            <span className="min-w-0"><span className="block"><span className="font-mono text-xs">{o.orderNumber}</span> <span className="font-medium">{o.name}</span></span><Meta>{o.show?.title} · {when(o.show?.startsAt, tz, 'day')} · {o.partySize} guests</Meta></span>
+            <span className="min-w-0"><span className="block"><span className="font-mono text-xs">{o.orderNumber}</span> <span className="font-medium">{o.name}</span></span><Meta>{o.show?.title} · {when(o.show?.startsAt, tz, 'day')} · {o.partySize} guest{(o.partySize) === 1 ? '' : 's'}</Meta></span>
             <span className="flex flex-col items-end gap-1"><Status value={o.status} /><Meta>{money(o.totalCents)}</Meta></span>
           </Row>
         )) : <Empty>{term ? `No ${label(tab).toLowerCase()} orders match “${term}”.` : 'No orders here.'}</Empty>}

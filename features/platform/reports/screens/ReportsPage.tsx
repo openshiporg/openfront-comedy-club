@@ -43,7 +43,7 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
             <Section title="Headliner runs">
               {report.runs.map((r: any) => (
                 <Row key={r.id} className="flex-nowrap items-start gap-x-3">
-                  <span className="min-w-0 flex-1"><span className="font-medium">{r.headliner}</span> <Meta>{r.settled} of {r.shows} nights settled · nights {money(r.nightsNetCents)} · {r.runFeeCents ? `run fee ${money(r.runFeeCents)}` : r.feeInLaterPeriod ? 'run fee counted in a later period' : 'no run fee'}</Meta></span>
+                  <span className="min-w-0 flex-1"><span className="font-medium">{r.headliner}</span> <Meta>{r.settled} of {r.shows} night{(r.shows) === 1 ? '' : 's'} settled · nights {money(r.nightsNetCents)} · {r.runFeeCents ? `run fee ${money(r.runFeeCents)}` : r.feeInLaterPeriod ? 'run fee counted in a later period' : 'no run fee'}</Meta></span>
                   <span className={num}>{money(r.netCents)}</span>
                 </Row>
               ))}

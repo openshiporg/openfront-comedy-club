@@ -41,7 +41,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams?: Pro
           const open = r.shows.filter((x: any) => !['settled', 'cancelled'].includes(x.status)).length;
           return (
             <Row key={r.id}>
-              <span className="min-w-0"><span className="font-medium">{r.headliner?.stageName}</span> <Meta>{r.notes} · {when(r.startAt, tz, 'day')} · {money(r.runFeeCents)} run fee · {r.shows.length} shows{open ? ` · ${open} to settle` : ''}</Meta></span>
+              <span className="min-w-0"><span className="font-medium">{r.headliner?.stageName}</span> <Meta>{r.notes} · {when(r.startAt, tz, 'day')} · {money(r.runFeeCents)} run fee · {r.shows.length} show{(r.shows.length) === 1 ? '' : 's'}{open ? ` · ${open} to settle` : ''}</Meta></span>
               <span className="inline-flex items-center gap-3"><Status value={r.status} />{r.status !== 'closed' && !open ? <CloseRun runId={r.id} /> : null}</span>
             </Row>
           );
