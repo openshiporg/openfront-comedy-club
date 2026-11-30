@@ -108,7 +108,7 @@ export default async function ShowDetailPage({ params }: { params: Promise<{ id:
         )) : <Empty>No orders.</Empty>}
       </Section>
 
-      <Section title="Table service">{show.assignments.filter((a: any) => a.status === 'seated' && !show.checks.some((c: any) => c.seatingAssignment?.id === a.id)).map((a: any) => <Row key={a.id}><span>{a.tables.map((t: any) => t.label).join(', ')}</span><ActionButton op="openCheck" vars={{ seatingAssignmentId: a.id }}>Open check</ActionButton></Row>)}</Section>
+      {(() => { const waiting = show.assignments.filter((a: any) => a.status === 'seated' && !show.checks.some((c: any) => c.seatingAssignment?.id === a.id)); return waiting.length ? <Section title="Table service">{waiting.map((a: any) => <Row key={a.id}><span>{a.tables.map((t: any) => t.label).join(', ')}</span><ActionButton op="openCheck" vars={{ seatingAssignmentId: a.id }}>Open check</ActionButton></Row>)}</Section> : null; })()}
       {show.checks.length ? (
         <Section title="Checks">
           <div className="space-y-3">
