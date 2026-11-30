@@ -17,8 +17,8 @@ const describe = (c: Change, secs: Sec[]) => {
     case 'addSection': return `Add section ${c.name}`;
     case 'renameSection': return `Rename ${s?.name} to ${c.name}`;
     case 'removeSection': return `Remove section ${s?.name}`;
-    case 'addTable': return `Add table ${c.label} (${c.seats} seats) to ${s?.name}`;
-    case 'updateTable': return `Change table ${t?.label}${c.label ? ` → ${c.label}` : ''}${c.seats ? ` → ${c.seats} seats` : ''}${c.shape ? ` → ${c.shape}` : ''}`;
+    case 'addTable': return `Add table ${c.label} (${c.seats} seat${(c.seats) === 1 ? '' : 's'}) to ${s?.name}`;
+    case 'updateTable': return `Change table ${t?.label}${c.label ? ` → ${c.label}` : ''}${c.seats ? ` → ${c.seats} seat${(c.seats) === 1 ? '' : 's'}` : ''}${c.shape ? ` → ${c.shape}` : ''}`;
     case 'removeTable': return `Remove table ${t?.label}`;
     default: return c.kind;
   }
@@ -59,7 +59,7 @@ export function LayoutEditor({ roomId, sections }: { roomId: string; sections: S
             </div>
           ) : (
             <div key={t.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 break-words"><span className="font-mono">{t.label}</span> · {t.seats} seats · {t.shape}</span>
+              <span className="min-w-0 break-words"><span className="font-mono">{t.label}</span> · {t.seats} seat{(t.seats) === 1 ? '' : 's'} · {t.shape}</span>
               <span className="flex shrink-0 gap-3">
                 <button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-4" onClick={() => setEdit({ id: t.id, label: t.label, seats: String(t.seats), shape: t.shape })}>Edit</button>
                 <button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-4" onClick={() => stage({ kind: 'removeTable', tableId: t.id })}>Remove</button>
@@ -93,11 +93,11 @@ export function LayoutEditor({ roomId, sections }: { roomId: string; sections: S
             <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { setError(''); const r = await previewLayout(roomId, staged); if (r.ok) setPreview(r.data); else { setPreview(null); setError(r.error); } })}>Check changes</Button>
             {preview ? <Button type="button" disabled={pending} onClick={() => start(async () => {
               const r = await runCommand('editRoomLayout', { roomId, changes: staged, reason: 'Layout edit' }, ['/dashboard/platform/floor-menu']);
-              if (r.ok) { setMessage(`Layout saved · ${r.data.tables} tables · ${r.data.capacityAfter} seats`); setStaged([]); setPreview(null); router.refresh(); } else { setError(r.error); setPreview(null); }
+              if (r.ok) { setMessage(`Layout saved · ${r.data.tables} table${(r.data.tables) === 1 ? '' : 's'} · ${r.data.capacityAfter} seat${(r.data.capacityAfter) === 1 ? '' : 's'}`); setStaged([]); setPreview(null); router.refresh(); } else { setError(r.error); setPreview(null); }
             })}>Apply {staged.length}</Button> : null}
             <Button type="button" variant="outline" onClick={() => { setStaged([]); setPreview(null); setError(''); }}>Discard</Button>
           </div>
-          {preview ? <p role="status" className="text-sm">OK: {preview.tables} tables, room capacity {preview.capacityBefore} → {preview.capacityAfter}. Nothing is saved until you apply.</p> : null}
+          {preview ? <p role="status" className="text-sm">OK: {preview.tables} table{(preview.tables) === 1 ? '' : 's'}, room capacity {preview.capacityBefore} → {preview.capacityAfter}. Nothing is saved until you apply.</p> : null}
         </div>
       ) : null}
       {message ? <p role="status" className="text-sm">{message}</p> : null}

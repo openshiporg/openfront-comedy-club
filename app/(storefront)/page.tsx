@@ -94,7 +94,7 @@ export default async function Home() {
             <div className={`${card} grid overflow-hidden sm:grid-cols-2`}>
               <div className="flex flex-col items-start justify-center gap-3 p-6">
                 <h3 className="text-lg font-semibold tracking-tight">Make it a night out.</h3>
-                <p className="text-sm text-neutral-600">{[drinks.length ? `${drinks.length} drinks` : '', food.length ? `${food.length} plates` : ''].filter(Boolean).join(' and ')} served at your table{venue?.drinkMinimumItems ? `. ${venue.drinkMinimumItems}-item minimum per guest` : ''}.</p>
+                <p className="text-sm text-neutral-600">{[drinks.length ? `${drinks.length} drink${(drinks.length) === 1 ? '' : 's'}` : '', food.length ? `${food.length} plate${(food.length) === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} served at your table{venue?.drinkMinimumItems ? `. ${venue.drinkMinimumItems}-item minimum per guest` : ''}.</p>
                 <p className="text-sm text-neutral-500">{[...drinks.slice(0, 2), ...food.slice(0, 2)].map((m) => m.name).join(' · ')}</p>
                 <Link href="/menu" className={btnSoft}>View menu →</Link>
               </div>

@@ -12,7 +12,7 @@ export default async function SettingsPage() {
   if (!v) return <Page title="Settings"><Empty>No venue yet. Run club setup from the sidebar.</Empty></Page>;
   const rows: [string, string][] = [
     ['Name', v.name], ['Timezone', v.timezone], ['Address', v.address], ['Contact email', v.contactEmail || 'Not set'], ['Contact phone', v.contactPhone || 'Not set'], ['Age at the door', v.defaultAgeRestriction === 'all' ? 'All ages' : `${v.defaultAgeRestriction}+`],
-    ['Drink minimum', `${v.drinkMinimumItems} items per guest`], ['Service fee', `${v.serviceFeeBps / 100}%`], ['Tax', `${v.taxBps / 100}%`],
+    ['Drink minimum', `${v.drinkMinimumItems} item${(v.drinkMinimumItems) === 1 ? '' : 's'} per guest`], ['Service fee', `${v.serviceFeeBps / 100}%`], ['Tax', `${v.taxBps / 100}%`],
   ];
   return (
     <Page title="Settings">
@@ -23,9 +23,9 @@ export default async function SettingsPage() {
       {s ? (
         <Section title="Sales and approvals" aside={<Link className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm underline underline-offset-4" href="/dashboard/platform/settings/sales">Edit</Link>}>
           <Row><span>Self-cancel window</span><span>{s.refundWindowHours} hours</span></Row>
-          <Row><span>Hold time</span><span>{s.holdMinutes} minutes</span></Row>
+          <Row><span>Hold time</span><span>{s.holdMinutes} minute{(s.holdMinutes) === 1 ? '' : 's'}</span></Row>
           <Row><span>Refund approval above</span><span>{money(s.approvalThresholdCents)}</span></Row>
-          <Row><span>Comp approval above</span><span>{s.compApprovalQuantity} tickets</span></Row>
+          <Row><span>Comp approval above</span><span>{s.compApprovalQuantity} ticket{(s.compApprovalQuantity) === 1 ? '' : 's'}</span></Row>
         </Section>
       ) : <Meta>Sales settings are created by club setup.</Meta>}
     </Page>

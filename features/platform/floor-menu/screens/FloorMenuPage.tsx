@@ -14,10 +14,10 @@ export default async function FloorMenuPage() {
   return (
     <Page title={seesRooms ? 'Floor & menu' : 'Menu'}>
       {rooms.map((r: any) => (
-        <Section key={r.id} title={`${r.name} · ${r.capacity} seats · ${r.seatingMode === 'tables' ? 'tables' : 'general admission'}`} aside={<Link className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm underline underline-offset-4" href={`/dashboard/platform/floor-menu/rooms/${r.id}`}>Edit</Link>}>
+        <Section key={r.id} title={`${r.name} · ${r.capacity} seat${(r.capacity) === 1 ? '' : 's'} · ${r.seatingMode === 'tables' ? 'tables' : 'general admission'}`} aside={<Link className="inline-flex min-h-11 min-w-11 items-center justify-center text-sm underline underline-offset-4" href={`/dashboard/platform/floor-menu/rooms/${r.id}`}>Edit</Link>}>
           {r.sections.map((s: any) => (
             <div key={s.id} className="mb-4">
-              <div className="mb-2 font-mono text-xs uppercase tracking-wide">{s.name} <span className="text-muted-foreground">{s.tables.length} tables · {s.tables.reduce((n: number, t: any) => n + t.seats, 0)} seats</span></div>
+              <div className="mb-2 font-mono text-xs uppercase tracking-wide">{s.name} <span className="text-muted-foreground">{s.tables.length} table{(s.tables.length) === 1 ? '' : 's'} · {s.tables.reduce((n: number, t: any) => n + t.seats, 0)} seats</span></div>
               <div className="flex flex-wrap gap-2">
                 {s.tables.map((t: any) => <span key={t.id} className={`flex size-12 flex-col items-center justify-center border text-xs ${t.shape === 'round' ? 'rounded-full' : 'rounded-md'}`}><span className="font-mono font-semibold">{t.label}</span><span className="text-muted-foreground">{t.seats}</span></span>)}
               </div>

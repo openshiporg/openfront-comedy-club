@@ -44,4 +44,4 @@ export const Show = domainList({
     async create({ resolvedData, addValidationError }: any) { if (!resolvedData.room?.connect?.id) addValidationError('A show needs a room'); },
     async update({ resolvedData, item, addValidationError }: any) { if (resolvedData.room?.disconnect && !resolvedData.room?.connect) addValidationError('A show needs a room'); },
   },
-});
+}, ['canManageDoor', 'canIssueRefunds', 'canManageOrders', 'canManageChecks']);

@@ -33,7 +33,7 @@ export function SeriesPanel({ cancelling, cancelDone, canRepeat, showId, groupId
       lastDone = r.data.done;
     }
     const p = await seriesProgress(groupId!);
-    setMessage(p.ok ? `${p.data.completed ? 'Cancelled' : 'Cancelling'}: ${p.data.done} of ${p.data.total} done${p.data.ran ? ` · ${p.data.ran} ran before it was reached` : ''}${p.data.refundsWaiting ? ` · ${p.data.refundsWaiting} refunds waiting` : ''} · ${refunded} refunded${failed ? ` · ${failed} refunds need attention` : ''}${problems.length ? ` · ${problems.join('; ')}` : ''}${p.data.completed ? '' : ' · it will finish on its own, or press Continue'}` : '');
+    setMessage(p.ok ? `${p.data.completed ? 'Cancelled' : 'Cancelling'}: ${p.data.done} of ${p.data.total} done${p.data.ran ? ` · ${p.data.ran} ran before it was reached` : ''}${p.data.refundsWaiting ? ` · ${p.data.refundsWaiting} refund${(p.data.refundsWaiting) === 1 ? '' : 's'} waiting` : ''} · ${refunded} refunded${failed ? ` · ${failed} refund${(failed) === 1 ? '' : 's'} need attention` : ''}${problems.length ? ` · ${problems.join('; ')}` : ''}${p.data.completed ? '' : ' · it will finish on its own, or press Continue'}` : '');
     setError(''); router.refresh();
   };
   const reset = () => { setPreview(null); setMessage(''); setError(''); setFirstId(''); };
@@ -59,7 +59,7 @@ export function SeriesPanel({ cancelling, cancelDone, canRepeat, showId, groupId
         </div>
         {preview ? (
           <div className="space-y-1">
-            <p className="font-mono text-xs uppercase tracking-wide">{preview.rows.length} dates · {preview.tiers} ticket types{lineup ? ` · ${preview.lineupSlots} lineup offers` : ''}</p>
+            <p className="font-mono text-xs uppercase tracking-wide">{preview.rows.length} date{(preview.rows.length) === 1 ? '' : 's'} · {preview.tiers} ticket type{(preview.tiers) === 1 ? '' : 's'}{lineup ? ` · ${preview.lineupSlots} lineup offer${(preview.lineupSlots) === 1 ? '' : 's'}` : ''}</p>
             {preview.rows.map((r) => <p key={r.day} className={`break-words text-sm ${r.problem ? 'text-red-600' : ''}`}>{r.day} at {r.time}{r.problem ? ` — ${r.problem}` : ''}</p>)}
             {preview.problems ? <p role="alert" className="text-xs text-red-600">Fix the dates marked above. Nothing is created while any date has a problem.</p> : <p className="text-xs text-muted-foreground">Created as drafts. Publish each when ready.</p>}
           </div>

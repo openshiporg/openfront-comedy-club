@@ -57,7 +57,7 @@ export function HoldForm({ showId, title, ageRestriction, tiers, sections }: { s
               </div>
             </div>
           ))}
-          {mixTotal > 0 ? <p className="text-sm">{mixTotal} tickets = <span className="font-medium">{price(mixCost)}</span> before tax</p> : null}
+          {mixTotal > 0 ? <p className="text-sm">{mixTotal} ticket{(mixTotal) === 1 ? '' : 's'} = <span className="font-medium">{price(mixCost)}</span> before tax</p> : null}
         </div>
       ) : (
         <>
@@ -78,7 +78,7 @@ export function HoldForm({ showId, title, ageRestriction, tiers, sections }: { s
           <div className="flex flex-wrap gap-2">
             {section.tables.map((t) => (
               <button key={t.id} type="button" disabled={t.taken} aria-pressed={tableIds.includes(t.id)} onClick={() => setTables((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={chip(tableIds.includes(t.id), t.taken)}>
-                {t.label}<span className="block text-xs opacity-70">{t.seats} seats</span>
+                {t.label}<span className="block text-xs opacity-70">{t.seats} seat{(t.seats) === 1 ? '' : 's'}</span>
               </button>
             ))}
           </div>
