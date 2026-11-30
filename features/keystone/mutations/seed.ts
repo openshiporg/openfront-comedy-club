@@ -184,7 +184,8 @@ export async function seedClubOperations(_: any, { template }: { template: strin
   const food = await db.menuItem.findMany({ where: { category: 'food' }, orderBy: { priceCents: 'asc' } });
   const settingsRow = await db.venueSettings.findFirst();
   for (let n = 1; n <= 4; n++) {
-    const day = dayOf(new Date(from.getTime() - n * 7 * DAY_MS + 12 * 3600000), tz);
+    let back = new Date(from.getTime() - n * 7 * DAY_MS + 12 * 3600000); while (new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(back) !== 'Tue') back = new Date(back.getTime() - DAY_MS); // history nights of the Tuesday Showcase fall on a Tuesday
+    const day = dayOf(back, tz);
     const startsAt = localTime(day, '20:00', tz); const cancelled = n === 4;
     const show = await db.show.create({ data: { roomId: main.id, templateId: tuesday.id, title: tuesday.title, occurrenceKey: `past:${tuesday.id}:${day}`, startsAt, doorsAt: new Date(startsAt.getTime() - 3600000), endsAt: new Date(startsAt.getTime() + 5400000), ageRestriction: '18', capacity: main.capacity, status: cancelled ? 'cancelled' : 'settled' } });
     const tiers: any[] = []; for (const t of tuesdayTiers) tiers.push(await db.priceTier.create({ data: { showId: show.id, name: t.name, priceCents: t.priceCents, feeCents: t.feeCents, capacity: t.capacity, isTableTier: t.isTableTier, seatsPerUnit: 1, status: cancelled ? 'closed' : 'on_sale' } }));
