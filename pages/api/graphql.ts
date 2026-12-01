@@ -2,6 +2,7 @@ import { keystoneContext } from '../../features/keystone/context'
 import { useMcpScopeGuard } from '../../features/keystone/mcp-oauth/guard'
 import { createYoga, maskError } from "graphql-yoga";
 import { GraphQLError } from 'graphql'
+import { boundedGraphqlDepthRule, rejectIntrospectionInProduction } from '../../features/keystone/lib/graphqlSecurity'
 import { constraintRefusal, constraintGraphQLError } from '../../features/keystone/lib/constraint-errors'
 // @ts-ignore
 import processRequest from "graphql-upload/processRequest.js";
@@ -36,6 +37,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       },
     },
     // MCP OAuth scopes only narrow: read-only tokens can't mutate, no token can manage credentials.
-    plugins: [useMcpScopeGuard()], // eslint-disable-line react-hooks/rules-of-hooks
+    plugins: [useMcpScopeGuard(), { // eslint-disable-line react-hooks/rules-of-hooks
+      // Security audit R2: bounded query depth, and no introspection in production.
+      onValidate({ addValidationRule }: any) {
+        addValidationRule(boundedGraphqlDepthRule);
+        addValidationRule(rejectIntrospectionInProduction);
+      },
+    }],
   })(req, res);
 }

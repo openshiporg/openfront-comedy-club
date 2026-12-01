@@ -98,7 +98,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tra
     }
 
     // Get the GraphQL schema
-    const schema = await getGraphQLSchema(graphqlEndpoint, auth);
+    // Keystone's in-process schema: public introspection is off in production.
+    const schema: GraphQLSchema = keystoneContext.graphql.schema;
     
     // Handle the request based on method
     if (body.method === 'initialize') {
