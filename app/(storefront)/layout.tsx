@@ -29,7 +29,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       <footer className="border-t border-neutral-200 bg-[var(--sf-surface)]">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm text-neutral-600 sm:grid-cols-[1.5fr_1fr_1fr] sm:px-6">
           <div className="space-y-3">
-            <p className="flex items-center gap-2.5 font-display text-lg text-neutral-950"><StoreLogoMark /></p>
+            <div className="flex items-center gap-2.5 font-display text-lg text-neutral-950"><StoreLogoMark /></div>
             {venue ? <p>{[venue.address, venue.contactPhone, venue.contactEmail].filter(Boolean).join(' · ')}</p> : null}
           </div>
           <nav aria-label="Explore" className="flex flex-col">
