@@ -10,12 +10,12 @@ export const metadata = { title: 'Comedians', description: 'The comedians on our
 export default async function ComediansPage() {
   const { comedians } = await venueContent();
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pt-8">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Comedians</h1>
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Comedians</h1>
         <p className="mt-1 text-sm text-neutral-500">On the lineup for shows on sale now.</p>
       </div>
-      <div className="relative h-44 overflow-hidden rounded-3xl bg-neutral-950 sm:h-64"><Image src="/storefront/curtain.webp" alt="A spotlight on the stage curtain" fill priority sizes="(min-width: 1024px) 800px, 100vw" className="object-cover" /></div>
+      <div className="relative h-44 overflow-hidden rounded-3xl bg-neutral-100 sm:h-64"><Image src="/storefront/curtain.webp" alt="A spotlight on the stage curtain" fill priority sizes="(min-width: 1024px) 800px, 100vw" className="object-cover" /></div>
       {!comedians.length ? <p className="text-sm text-neutral-500">No lineups are posted yet.</p> : null}
       {comedians.length ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

@@ -16,8 +16,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const me = await myTickets();
   if (!me) {
     return (
-      <div className="max-w-md space-y-4">
-        <h1 className="text-2xl font-semibold">Sign in</h1>
+      <div className="mx-auto max-w-md space-y-5 pt-8">
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Sign in</h1>
         <p className="text-sm text-neutral-600">See every ticket you have bought while signed in. You can still buy without an account.</p>
         <SignInForm next={next} />
         <p className="text-sm text-neutral-600">Bought as a guest? <Link href="/lookup" className="inline-flex min-h-11 items-center underline underline-offset-4">Find my order</Link> with your email and order number.</p>
@@ -48,10 +48,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     </li>
   ));
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6 pt-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">My tickets</h1>
+          <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">My tickets</h1>
           <p className="text-sm text-neutral-600">Signed in as {me.email}</p>
         </div>
         <form action={signOutBuyer}><button className={btnOutline}>Sign out</button></form>

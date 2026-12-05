@@ -41,7 +41,7 @@ export function CheckoutForm({ holdKey, buyer }: { holdKey: string; buyer?: { na
     if (stage !== 'pay' || !order || !stripeReady || !cardRef.current || cardEl.current) return;
     stripeRef.current = window.Stripe(order.publishableKey);
     const accent = getComputedStyle(cardRef.current).getPropertyValue('--brand-accent').trim();
-    const elements = stripeRef.current.elements({ clientSecret: order.clientSecret, ...(accent ? { appearance: { variables: { colorPrimary: accent } } } : {}) });
+    const elements = stripeRef.current.elements({ clientSecret: order.clientSecret, appearance: { theme: 'night', variables: { colorPrimary: accent || '#d9a441', colorBackground: '#22161d', colorText: '#fbf7f9', borderRadius: '8px' } } });
     cardEl.current = elements.create('payment');
     cardEl.current.mount(cardRef.current);
     (stripeRef.current as any)._elements = elements;
@@ -90,7 +90,7 @@ export function CheckoutForm({ holdKey, buyer }: { holdKey: string; buyer?: { na
           <label className="block text-sm">Occasion<input className={inputCls} value={form.occasion} onChange={(e) => setForm({ ...form, occasion: e.target.value })} /></label>
           <div className="flex gap-2">
             <input className={inputCls} placeholder="Promo code" value={promo} onChange={(e) => setPromo(e.target.value)} />
-            <button type="button" className="h-11 rounded-full border px-4 text-sm" disabled={pending || !promo.trim()} onClick={() => start(async () => { const r = await applyPromo({ holdKey, cartToken: hold.cartToken, code: promo }); setPromoMsg(r.ok ? 'Code applied' : r.error); })}>Apply</button>
+            <button type="button" className="h-11 shrink-0 rounded-lg border border-neutral-300 px-4 text-sm" disabled={pending || !promo.trim()} onClick={() => start(async () => { const r = await applyPromo({ holdKey, cartToken: hold.cartToken, code: promo }); setPromoMsg(r.ok ? 'Code applied' : r.error); })}>Apply</button>
           </div>
           {promoMsg ? <p role="status" className="text-sm">{promoMsg}</p> : null}
           {needsAge ? <label className="flex min-h-11 cursor-pointer items-center gap-3 py-1 text-sm"><input type="checkbox" className="size-5 shrink-0 accent-[var(--brand-accent)]" checked={age} onChange={(e) => setAge(e.target.checked)} />Everyone in my party is {hold.ageRestriction} or older and will show ID.</label> : null}

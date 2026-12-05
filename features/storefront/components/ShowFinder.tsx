@@ -18,10 +18,10 @@ export function ShowFinder({ shows, days }: { shows: FinderShow[]; days: string[
       <div className={`${card} space-y-3 p-4`}>
         <div className="flex justify-end">
           <div className="inline-flex rounded-full bg-neutral-100 p-1 text-sm" role="tablist">
-            {KINDS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-full px-4 ${kind === k ? 'bg-white font-medium shadow-sm' : 'text-neutral-500'}`}>{l}</button>)}
+            {KINDS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-full px-4 ${kind === k ? 'bg-[var(--sf-surface)] font-medium shadow-sm' : 'text-neutral-500'}`}>{l}</button>)}
           </div>
         </div>
-        <select aria-label="Date" value={day} onChange={(e) => setDay(e.target.value)} className="h-11 w-full rounded-full border border-neutral-200 bg-white px-4 text-base">
+        <select aria-label="Date" value={day} onChange={(e) => setDay(e.target.value)} className="h-11 w-full rounded-full border border-neutral-200 bg-[var(--sf-surface)] px-4 text-base">
           <option value="">Any date</option>
           {days.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>

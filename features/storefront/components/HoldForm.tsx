@@ -13,7 +13,7 @@ import { btnPrimary } from './ui';
 type Tier = { id: string; name: string; priceCents: number; feeCents: number; capacity: number; sold: number; held: number; status: string; isTableTier: boolean; salesStartAt?: string | null; salesEndAt?: string | null };
 type Section = { name: string; tables: { id: string; label: string; seats: number; taken: boolean }[] };
 
-const chip = (on: boolean, off?: boolean) => `min-h-11 min-w-12 rounded-full border px-2 py-2 text-sm ${on ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white' : ''} ${off ? 'opacity-40' : ''}`;
+const chip = (on: boolean, off?: boolean) => `min-h-11 min-w-12 rounded-full border px-2 py-2 text-sm ${on ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-ink)]' : ''} ${off ? 'opacity-40' : ''}`;
 
 export function HoldForm({ showId, title, ageRestriction, tiers, sections }: { showId: string; title: string; ageRestriction: string; tiers: Tier[]; sections: Section[] }) {
   const showTime = useShowTime();
@@ -43,7 +43,7 @@ export function HoldForm({ showId, title, ageRestriction, tiers, sections }: { s
   if (!open.length) return upcoming.length ? <p className="text-sm text-muted-foreground">Tickets go on sale {showTime(upcoming.map((t) => t.salesStartAt as string).sort()[0])}.</p> : <div className="space-y-4"><p className="text-sm text-muted-foreground">Sold out.</p><WaitlistForm showId={showId} title={title} /></div>;
   return (
     <section className="space-y-5">
-      <h2 className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Tickets</h2>
+      <h2 className="font-display text-2xl font-medium tracking-tight">Tickets</h2>
       {mix ? (
         <div className="space-y-2" data-testid="mix-tiers">
           <p className="text-sm text-muted-foreground">Choose how many of each ticket type. They are held together and expire together.</p>
@@ -63,7 +63,7 @@ export function HoldForm({ showId, title, ageRestriction, tiers, sections }: { s
         <>
       <div className="space-y-2">
         {open.map((t) => (
-          <label key={t.id} className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 ${t.id === tierId ? "border-[var(--brand-accent)] bg-[var(--brand-accent-soft)]" : ""}`}>
+          <label key={t.id} className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 ${t.id === tierId ? "border-[var(--brand-accent)] bg-[var(--brand-accent)]/10" : ""}`}>
             <span className="flex items-center gap-3">
               <input type="radio" name="tier" className="accent-[var(--brand-accent)]" checked={t.id === tierId} onChange={() => { setTier(t.id); setTables([]); }} />
               <span className="font-medium">{t.name}</span>
@@ -98,7 +98,7 @@ export function HoldForm({ showId, title, ageRestriction, tiers, sections }: { s
       {canMix ? <div><button type="button" className="text-sm underline" onClick={() => { setMix((v) => !v); setError(''); }}>{mix ? 'Back to a single ticket type' : 'Mix ticket types for a group'}</button></div> : null}
       <div>
       <button
-        type="button" className={btnPrimary} disabled={pending || (mix ? mixTotal < 1 : !tier || quantity < 1)}
+        type="button" className={`${btnPrimary} w-full`} disabled={pending || (mix ? mixTotal < 1 : !tier || quantity < 1)}
         onClick={() => start(async () => {
           setError('');
           const r = await createHold(mix ? { showId, lines: mixLines } : { showId, tierId, quantity, tableIds: tableMode ? tableIds : undefined });

@@ -29,10 +29,10 @@ export function Confirmation({ orderNumber }: { orderNumber: string }) {
   if (!order) return <p className="text-sm text-muted-foreground">Loading</p>;
   const paid = ['paid', 'partially_refunded', 'comp'].includes(order.status);
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6 pt-8">
       <div>
-        <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">{paid ? 'Confirmed' : order.status.replace('_', ' ')}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{order.show.title}</h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--brand-accent)]">{paid ? 'Confirmed' : order.status.replace('_', ' ')}</p>
+        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">{order.show.title}</h1>
         <p className="mt-2 text-sm">{showTime(order.show.startsAt, 'date')}</p>
         <p className="text-sm text-muted-foreground">{[order.show.doorsAt ? `Doors ${showTime(order.show.doorsAt, 'time')}` : '', `Show ${showTime(order.show.startsAt, 'time')}`, order.show.room?.name, ageLabel(order.show.ageRestriction)].filter(Boolean).join(' · ')}</p>
         <p className="mt-3 text-sm">Order number <span className="break-all font-mono font-medium" data-testid="order-number">{order.orderNumber}</span></p>

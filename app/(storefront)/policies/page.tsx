@@ -14,8 +14,8 @@ export default async function PoliciesPage() {
   const [{ venue }, hours] = await Promise.all([venueContent(), selfCancelHours()]);
   const name = venue?.name || 'the club';
   return (
-    <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Policies</h1>
+    <div className="mx-auto max-w-2xl space-y-6 pt-8">
+      <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Policies</h1>
       <section id="refunds" className={`${card} scroll-mt-6 p-5`}>
         <h2 className={h2}>Refunds and cancellations</h2>
         <div className={body}>

@@ -32,10 +32,10 @@ export function TopNav({ items, mobileItems = items }: { items: readonly Item[];
 
   return (
     <>
-      <nav aria-label="Main" className="hidden items-center gap-1 whitespace-nowrap rounded-full bg-neutral-100 p-1 text-sm md:flex">
+      <nav aria-label="Main" className="hidden items-center gap-1 whitespace-nowrap text-sm md:flex">
         {items.map(([href, label]) => {
           const on = isActive(href, path);
-          return <Link key={href} href={href} aria-current={on ? 'page' : undefined} className={`inline-flex min-h-11 items-center rounded-full px-4 ${on ? 'bg-white font-medium shadow-sm' : 'text-neutral-600'}`}>{label}</Link>;
+          return <Link key={href} href={href} aria-current={on ? 'page' : undefined} className={`relative inline-flex min-h-11 items-center px-3 transition hover:text-neutral-950 after:absolute after:inset-x-3 after:bottom-2 after:h-px after:bg-[var(--brand-accent)] after:transition-transform ${on ? 'font-medium text-neutral-950 after:scale-x-100' : 'text-neutral-600 after:scale-x-0 hover:after:scale-x-100'}`}>{label}</Link>;
         })}
       </nav>
       <div ref={wrap} className="md:hidden">
@@ -46,17 +46,17 @@ export function TopNav({ items, mobileItems = items }: { items: readonly Item[];
           aria-expanded={open}
           aria-controls="storefront-mobile-menu"
           onClick={() => setOpen(!open)}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-900"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-900"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
         </button>
         {open && (
-          <nav id="storefront-mobile-menu" aria-label="Main" className="absolute inset-x-4 top-full z-50 rounded-2xl border border-neutral-200 bg-white p-2 text-base shadow-lg">
+          <nav id="storefront-mobile-menu" aria-label="Main" className="absolute inset-x-4 top-full z-50 rounded-2xl border border-neutral-200 bg-[var(--sf-raised)] p-2 text-base shadow-2xl">
             {mobileItems.map(([href, label]) => {
               const on = isActive(href, path);
-              return <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? 'page' : undefined} className={`flex min-h-12 items-center rounded-xl px-4 ${on ? 'bg-neutral-100 font-medium' : 'text-neutral-700'}`}>{label}</Link>;
+              return <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? 'page' : undefined} className={`flex min-h-12 items-center rounded-xl px-4 ${on ? 'bg-neutral-100 font-medium text-[var(--brand-accent)]' : 'text-neutral-700'}`}>{label}</Link>;
             })}
           </nav>
         )}

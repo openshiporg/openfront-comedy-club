@@ -10,8 +10,8 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
   const found = await keystoneContext.prisma.ticket.findUnique({ where: { ticketCode: code }, select: { id: true } });
   if (!found) notFound();
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Your ticket</h1>
+    <div className="mx-auto max-w-2xl space-y-6 pt-8">
+      <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">Your ticket</h1>
       <HolderTicket ticketCode={code} />
     </div>
   );
