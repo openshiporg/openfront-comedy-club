@@ -19,6 +19,11 @@ function fromLabel(s: SaleShow) {
   const from = open.length ? Math.min(...open.map((t) => t.priceCents)) : null;
   return from === null ? (soon.length ? 'On sale soon' : 'Sold out') : `From ${price(from)}`;
 }
+/** Seats still open across the tiers on sale now; null when nothing is on sale yet. */
+function seatsLeft(s: SaleShow) {
+  const open = s.tiers.filter((t) => saleState(t) === 'open');
+  return open.length ? open.reduce((n, t) => n + Math.max(0, t.capacity - t.sold - t.held), 0) : null;
+}
 
 const Icon = ({ d }: { d: string }) => (
   <svg aria-hidden viewBox="0 0 24 24" className="size-7 shrink-0 text-[var(--brand-accent)]" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
@@ -46,12 +51,15 @@ export default async function Home() {
   const food = menu.filter((m) => m.category === 'food');
   const shows = r.ok ? r.data.showsOnSale : [];
   const feat = shows[0];
-  const cards = shows.slice(0, 6);
+  // One card per show title: a run of eight nights is one card that says so, not eight identical cards.
+  const runs = new Map<string, SaleShow[]>();
+  for (const s of shows) runs.set(s.title, [...(runs.get(s.title) || []), s]);
+  const cards = [...runs.values()].map((nights) => nights[0]).slice(0, 6);
   const days = Array.from(new Set(shows.map((s) => dayOf(s.startsAt))));
   const today = dayOf(new Date().toISOString());
   const tonight = shows.filter((s) => dayOf(s.startsAt) === today);
   const next = tonight[0] || feat;
-  const finder = shows.map((s) => ({ id: s.id, title: s.title, when: short(s.startsAt), day: dayOf(s.startsAt), age: ageLabel(s.ageRestriction), room: s.room?.name || '', from: fromLabel(s), kind: /open mic/i.test(s.title) ? 'openmic' : 'standup' }));
+  const finder = shows.map((s) => ({ id: s.id, title: s.title, when: short(s.startsAt), day: dayOf(s.startsAt), age: ageLabel(s.ageRestriction), room: s.room?.name || '', time: times(s), from: fromLabel(s), left: seatsLeft(s), lineup: (lineups[s.id] || []).join(', '), kind: /open mic/i.test(s.title) ? 'openmic' : 'standup' }));
   const facts = [
     { icon: ICONS.mic, label: `${shows.length} show${shows.length === 1 ? '' : 's'} on sale`, sub: Array.from(new Set(shows.map((s) => s.room?.name).filter(Boolean))).join(' · ') },
     { icon: ICONS.star, label: `${comedians.length} comedian${comedians.length === 1 ? '' : 's'}`, sub: 'On the upcoming lineups' },
@@ -91,12 +99,14 @@ export default async function Home() {
       <section id="shows" className="-mt-8 scroll-mt-6 sm:-mt-12">
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className={`${sectionTitle} mb-0`}>Upcoming shows</h2>
-          {shows.length > cards.length ? <Link href="/#find" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--brand-accent)] hover:underline">All {shows.length} shows <span aria-hidden>→</span></Link> : null}
+          {shows.length > cards.length ? <Link href="#find" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--brand-accent)] hover:underline">All {shows.length} shows <span aria-hidden>→</span></Link> : null}
         </div>
         {r.ok && !shows.length ? <p className="text-sm text-neutral-500">No shows on sale.</p> : null}
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((s, i) => {
             const f = face(s);
+            const nights = runs.get(s.title) || [s];
+            const left = seatsLeft(s);
             const fallback = /open mic/i.test(s.title) ? '/storefront/mic.webp' : ['/storefront/curtain.webp', '/storefront/tables.webp'][i % 2];
             return (
               <li key={s.id} className="sf-rise" style={{ animationDelay: `${i * 60}ms` }}>
@@ -106,12 +116,12 @@ export default async function Home() {
                     <span className="absolute inset-0 bg-gradient-to-r from-transparent to-[var(--sf-surface)]/30" />
                   </span>
                   <span className="flex min-w-0 flex-col gap-1.5 p-4">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--brand-accent)]">{dayOf(s.startsAt)}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--brand-accent)]">{dayOf(s.startsAt)}{nights.length > 1 ? <span className="ml-1.5 font-medium normal-case tracking-normal text-neutral-500">+{nights.length - 1} more</span> : null}</span>
                     <span className="font-display text-xl leading-tight text-neutral-950">{s.title}</span>
                     {lineups[s.id]?.length ? <span className="line-clamp-2 text-sm text-neutral-600">With {lineups[s.id].join(', ')}</span> : null}
                     <span className="text-sm text-neutral-500">{times(s)}</span>
                     <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-                      <span className="text-sm font-medium text-neutral-800">{fromLabel(s)}</span>
+                      <span className="text-sm font-medium text-neutral-800">{fromLabel(s)}{left !== null && left > 0 && left <= 20 ? <span className="ml-2 text-xs font-medium text-[var(--brand-accent)]">{left} left</span> : null}</span>
                       <span className="inline-flex h-9 items-center rounded-md border border-[var(--brand-accent)]/60 px-3 text-xs font-semibold text-[var(--brand-accent)] transition group-hover:bg-[var(--brand-accent)] group-hover:text-[var(--brand-ink)]">Get tickets</span>
                     </span>
                   </span>

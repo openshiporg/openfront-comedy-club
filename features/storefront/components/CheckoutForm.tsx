@@ -6,13 +6,15 @@ import { useRouter } from 'next/navigation';
 import Script from 'next/script';
 import { applyPromo, startCheckout, completeCheckout, abandonCheckout } from '../lib/actions';
 import { price } from '../lib/format';
+import { useShowTime } from './VenueTime';
 import { btnPrimary, inputCls } from './ui';
 
 declare global { interface Window { Stripe?: any } }
 
 export function CheckoutForm({ holdKey, buyer }: { holdKey: string; buyer?: { name: string; email: string } | null }) {
   const router = useRouter();
-  const [hold, setHold] = React.useState<{ cartToken: string; expiresAt: string; ageRestriction: string; mixed?: boolean } | null>(null);
+  const showTime = useShowTime();
+  const [hold, setHold] = React.useState<{ cartToken: string; expiresAt: string; ageRestriction: string; mixed?: boolean; summary?: { title: string; startsAt?: string; doorsAt?: string | null; room?: string; lines: { name: string; quantity: number; priceCents: number; feeCents: number; tables: string[] }[] } } | null>(null);
   const [left, setLeft] = React.useState(0);
   const [form, setForm] = React.useState({ name: buyer?.name || '', email: buyer?.email || '', phone: '', seatingRequest: '', occasion: '' });
   const [age, setAge] = React.useState(false);
@@ -51,6 +53,10 @@ export function CheckoutForm({ holdKey, buyer }: { holdKey: string; buyer?: { na
   const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0');
   const expired = stage === 'details' && left === 0;
   const needsAge = hold.ageRestriction !== 'all';
+  const sum = hold.summary;
+  const seatsCents = sum ? sum.lines.reduce((n, l) => n + l.quantity * l.priceCents, 0) : 0;
+  const feesCents = sum ? sum.lines.reduce((n, l) => n + l.quantity * l.feeCents, 0) : 0;
+  const steps = [['Tickets', 'done'], ['Details', stage === 'details' ? 'now' : 'done'], ['Payment', stage === 'pay' ? 'now' : 'next']] as const;
 
   const submitDetails = () => start(async () => {
     setError('');
@@ -78,7 +84,27 @@ export function CheckoutForm({ holdKey, buyer }: { holdKey: string; buyer?: { na
   return (
     <div className="space-y-6">
       <Script src="https://js.stripe.com/v3/" onLoad={() => setStripeReady(true)} onReady={() => setStripeReady(true)} />
-      {stage === 'details' ? <p className={`font-mono text-xs uppercase tracking-wide ${left < 60 ? 'text-red-600' : ''}`} role="timer">Held for {mm}:{ss}</p> : <p className="font-mono text-xs uppercase tracking-wide">Total {price(order!.totalCents)}</p>}
+      <ol className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] sm:gap-2 sm:text-xs sm:tracking-[0.15em]" aria-label="Checkout steps">
+        {steps.map(([label, state], i) => (
+          <li key={label} aria-current={state === 'now' ? 'step' : undefined} className={`flex min-w-0 items-center gap-1.5 sm:gap-2 ${state === 'next' ? 'text-neutral-500' : state === 'now' ? 'text-[var(--brand-accent)]' : 'text-neutral-700'}`}>
+            {i ? <span aria-hidden className="h-px w-2 bg-neutral-300 sm:w-8" /> : null}
+            <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] ${state === 'now' ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-ink)]' : state === 'done' ? 'border-neutral-400' : 'border-neutral-300'}`}>{state === 'done' ? '✓' : i + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
+      {sum ? (
+        <section aria-label="Your order" className="rounded-xl border border-neutral-200 bg-[var(--sf-raised)] p-4 text-sm" data-testid="order-summary">
+          <p className="font-display text-xl leading-tight text-neutral-950">{sum.title}</p>
+          {sum.startsAt ? <p className="mt-1 text-neutral-600">{[showTime(sum.startsAt, 'date'), sum.doorsAt ? `Doors ${showTime(sum.doorsAt, 'time')}` : '', `Show ${showTime(sum.startsAt, 'time')}`, sum.room].filter(Boolean).join(' · ')}</p> : null}
+          <ul className="mt-3 space-y-1 border-t border-neutral-200 pt-3">
+            {sum.lines.map((l) => <li key={l.name} className="flex justify-between gap-3"><span>{l.quantity} × {l.name}{l.tables.length ? <span className="text-neutral-500"> · {l.tables.length === 1 ? 'Table' : 'Tables'} {l.tables.join(', ')}</span> : null}</span><span className="tabular-nums">{price(l.quantity * l.priceCents)}</span></li>)}
+            <li className="flex justify-between gap-3 text-neutral-600"><span>Fees</span><span className="tabular-nums">{price(feesCents)}</span></li>
+            {stage === 'pay' ? <li className="flex justify-between gap-3 border-t border-neutral-200 pt-2 font-medium"><span>Total with tax</span><span className="tabular-nums">{price(order!.totalCents)}</span></li> : <li className="flex justify-between gap-3 border-t border-neutral-200 pt-2 font-medium"><span>Before tax</span><span className="tabular-nums">{price(seatsCents + feesCents)}</span></li>}
+          </ul>
+        </section>
+      ) : null}
+      {stage === 'details' ? <p className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-xs uppercase tracking-wide ${left < 60 ? 'border-red-600 text-red-600' : 'border-[var(--brand-accent)]/50 text-[var(--brand-accent)]'}`} role="timer"><span aria-hidden className="size-1.5 rounded-full bg-current" />Held for {mm}:{ss}</p> : <p className="font-mono text-xs uppercase tracking-wide">Total {price(order!.totalCents)}</p>}
       {expired ? <p role="alert" className="text-sm text-red-600">Your hold expired. <a className="underline" href="/">Choose tickets again</a>.</p> : null}
       {stage === 'details' && !expired ? (
         <div className="space-y-3">
@@ -94,13 +120,14 @@ export function CheckoutForm({ holdKey, buyer }: { holdKey: string; buyer?: { na
           </div>
           {promoMsg ? <p role="status" className="text-sm">{promoMsg}</p> : null}
           {needsAge ? <label className="flex min-h-11 cursor-pointer items-center gap-3 py-1 text-sm"><input type="checkbox" className="size-5 shrink-0 accent-[var(--brand-accent)]" checked={age} onChange={(e) => setAge(e.target.checked)} />Everyone in my party is {hold.ageRestriction} or older and will show ID.</label> : null}
-          <button type="button" className={btnPrimary} disabled={pending || !form.name || !form.email || (needsAge && !age)} onClick={submitDetails}>{pending ? 'Working' : 'Continue to payment'}</button>
+          <button type="button" className={`${btnPrimary} w-full sm:w-auto`} disabled={pending || !form.name || !form.email || (needsAge && !age)} onClick={submitDetails}>{pending ? 'Working' : 'Continue to payment'}</button>
         </div>
       ) : null}
       {stage === 'pay' ? (
         <div className="space-y-4">
           <div ref={cardRef} className="min-h-24" />
-          {released ? <Link className="text-sm underline" href="/">Choose tickets again</Link> : <button type="button" className={btnPrimary} disabled={pending || !stripeReady} onClick={pay}>{pending ? 'Paying' : `Pay ${price(order!.totalCents)}`}</button>}
+          {released ? <Link className="text-sm underline" href="/">Choose tickets again</Link> : <button type="button" className={`${btnPrimary} w-full sm:w-auto`} disabled={pending || !stripeReady} onClick={pay}>{pending ? 'Paying' : `Pay ${price(order!.totalCents)}`}</button>}
+          <p className="text-xs text-neutral-500">Card details go straight to Stripe over an encrypted connection.</p>
         </div>
       ) : null}
       {error ? <p role="alert" className="break-words text-sm text-red-600">{error}</p> : null}

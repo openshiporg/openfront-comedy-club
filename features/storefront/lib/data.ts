@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { GraphQLClient, gql } from 'graphql-request';
 import { getServerGraphQLTarget } from '@/features/dashboard/lib/getBaseUrl';
 import { PUBLIC_REQUEST_ERROR, publicGraphQLErrorMessage, safeErrorSummary } from '@/features/dashboard/lib/security';
@@ -18,6 +19,8 @@ export async function gqlCall<T = any>(query: string, variables: Record<string, 
 
 export const SHOWS_ON_SALE = gql`{ showsOnSale }`;
 export const SHOW_AVAILABILITY = gql`query($id: ID!) { showAvailability(showId: $id) }`;
+/** One show with its tiers, room and taken tables. Read once per request: the page and its metadata share the result. */
+export const loadShow = cache((id: string) => gqlCall<{ showAvailability: any }>(SHOW_AVAILABILITY, { id }));
 export const OPEN_MIC = gql`{ openMicShows }`;
 export const CONFIRMATION = gql`query($n: String!, $s: String!) { ticketOrderConfirmation(orderNumber: $n, orderSecret: $s) }`;
 export const LOOKUP = gql`query($e: String!, $n: String!) { lookupTicketOrder(email: $e, orderNumber: $n) }`;

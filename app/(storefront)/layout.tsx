@@ -25,7 +25,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pb-16 sm:px-6"><VenueTimeProvider timeZone={timeZone}>{children}</VenueTimeProvider></main>
+      <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 pb-16 sm:px-6"><VenueTimeProvider timeZone={timeZone} venue={venue ? { name: venue.name, address: venue.address } : null}>{children}</VenueTimeProvider></main>
       <footer className="border-t border-neutral-200 bg-[var(--sf-surface)]">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm text-neutral-600 sm:grid-cols-[1.5fr_1fr_1fr] sm:px-6">
           <div className="space-y-3">

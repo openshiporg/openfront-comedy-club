@@ -24,15 +24,15 @@ export const selfCancelHours = cache(async (): Promise<number> => {
   }
 });
 
-export type PublicComedian = { id: string; stageName: string; homeCity: string; headshot: string | null; nextShowId: string; headliner: boolean };
+export type PublicComedian = { id: string; stageName: string; homeCity: string; headshot: string | null; nextShowId: string; nextShowAt: string; shows: number; headliner: boolean };
 export type PublicMenuItem = { id: string; name: string; category: string; priceCents: number; image: string | null };
 export type PublicVenue = { name: string; address: string; policies: string; drinkMinimumItems: number; defaultAgeRestriction: string; contactEmail: string; contactPhone: string };
 
 type SlotRow = { role: string; position: number | null; show: { id: string; startsAt: string } | null; comedian: { id: string; stageName: string; homeCity: string; headshot: { url: string } | null } | null };
 type MenuRow = { id: string; name: string; category: string; priceCents: number | null; image: { url: string } | null };
 
-/** Public venue facts for the storefront: the confirmed lineups of shows on sale, the active menu and the venue card. Server only, fixed fields. */
-export async function venueContent(): Promise<{ comedians: PublicComedian[]; lineups: Record<string, string[]>; menu: PublicMenuItem[]; venue: PublicVenue | null }> {
+/** Public venue facts for the storefront: the confirmed lineups of shows on sale, the active menu and the venue card. Server only, fixed fields. Read once per request: the layout and the page share one result. */
+export const venueContent = cache(async (): Promise<{ comedians: PublicComedian[]; lineups: Record<string, string[]>; menu: PublicMenuItem[]; venue: PublicVenue | null }> => {
   try {
     const q = keystoneContext.sudo().query;
     const [slots, menu, venues] = await Promise.all([
@@ -46,15 +46,15 @@ export async function venueContent(): Promise<{ comedians: PublicComedian[]; lin
       q.Venue.findMany({ take: 1, query: 'name address policies drinkMinimumItems defaultAgeRestriction contactEmail contactPhone' }) as Promise<readonly PublicVenue[]>,
     ]);
     const lineups: Record<string, string[]> = {};
-    const byId = new Map<string, PublicComedian & { at: string }>();
+    const byId = new Map<string, PublicComedian & { at: string; seen: Set<string> }>();
     for (const s of [...slots].sort((a, b) => (a.show?.startsAt || '').localeCompare(b.show?.startsAt || '') || (a.position || 0) - (b.position || 0))) {
       if (!s.show || !s.comedian?.stageName) continue;
       (lineups[s.show.id] ||= []).push(s.comedian.stageName);
       const seen = byId.get(s.comedian.id);
-      if (seen) { seen.headliner ||= s.role === 'headliner'; continue; }
-      byId.set(s.comedian.id, { id: s.comedian.id, stageName: s.comedian.stageName, homeCity: s.comedian.homeCity || '', headshot: s.comedian.headshot?.url || null, nextShowId: s.show.id, headliner: s.role === 'headliner', at: s.show.startsAt });
+      if (seen) { seen.headliner ||= s.role === 'headliner'; seen.seen.add(s.show.id); continue; }
+      byId.set(s.comedian.id, { id: s.comedian.id, stageName: s.comedian.stageName, homeCity: s.comedian.homeCity || '', headshot: s.comedian.headshot?.url || null, nextShowId: s.show.id, nextShowAt: s.show.startsAt, shows: 1, headliner: s.role === 'headliner', at: s.show.startsAt, seen: new Set([s.show.id]) });
     }
-    const comedians = [...byId.values()].sort((a, b) => Number(b.headliner) - Number(a.headliner) || a.at.localeCompare(b.at)).map((c) => ({ id: c.id, stageName: c.stageName, homeCity: c.homeCity, headshot: c.headshot, nextShowId: c.nextShowId, headliner: c.headliner }));
+    const comedians = [...byId.values()].sort((a, b) => Number(b.headliner) - Number(a.headliner) || a.at.localeCompare(b.at)).map((c) => ({ id: c.id, stageName: c.stageName, homeCity: c.homeCity, headshot: c.headshot, nextShowId: c.nextShowId, nextShowAt: c.nextShowAt, shows: c.seen.size, headliner: c.headliner }));
     return {
       comedians,
       lineups,
@@ -65,4 +65,4 @@ export async function venueContent(): Promise<{ comedians: PublicComedian[]; lin
     console.error('Storefront venue content failed:', error instanceof Error ? error.message : 'unknown');
     return { comedians: [], lineups: {}, menu: [], venue: null };
   }
-}
+});

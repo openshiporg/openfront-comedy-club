@@ -154,3 +154,11 @@
 .sf-rise { animation: sf-rise .7s cubic-bezier(.2,.7,.2,1) both; }
 .sf-glow { animation: sf-glow 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sf-drift, .sf-rise, .sf-glow { animation: none; } }
+
+/* Printed tickets: black on white, no site chrome. */
+@media print {
+  .sf { background: #fff !important; color: #000 !important; }
+  .sf header, .sf footer { display: none !important; }
+  .sf * { color: #000 !important; background: transparent !important; box-shadow: none !important; animation: none !important; }
+  .sf li, .sf section { break-inside: avoid; }
+}
