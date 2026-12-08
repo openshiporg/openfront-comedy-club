@@ -8,6 +8,19 @@ Openfront Comedy Club is a self-hostable application for comedy clubs. It runs t
 
 **Documentation:** [docs.openship.org/docs/openfront/comedy-club](https://docs.openship.org/docs/openfront/comedy-club)
 
+## Demo
+
+| | |
+|---|---|
+| **Storefront** | [comedy-club.openship.org](https://comedy-club.openship.org) |
+| **Dashboard** | [comedy-club.openship.org/dashboard](https://comedy-club.openship.org/dashboard) |
+| **User** | `laughtrack@openship.org` |
+| **Password** | `i9k4vZlHAss7bsh1XC9J` |
+
+[Learn more →](https://openship.org/products/openfront-comedy-club)
+
+[Documentation →](https://docs.openship.org/docs/openfront/comedy-club/)
+
 ## Live
 
 The Laugh Track
