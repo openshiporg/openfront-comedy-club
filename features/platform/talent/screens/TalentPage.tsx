@@ -3,12 +3,13 @@ import { money, when } from '../../lib/format';
 import { Page, Section, Row, Empty, Status, Meta } from '../../components/ui';
 import { OfferForm } from '../components/OfferForm';
 import { ActionButton } from '../../components/ActionButton';
+import { ComedianForm } from '../components/ComedianForm';
 
 export default async function TalentPage() {
   const tz = await venueTimezone();
   const now = new Date().toISOString();
   const [{ comedians }, { shows }] = await Promise.all([
-    q<any>(`{ comedians(orderBy: { stageName: asc }, take: 200) { id stageName homeCity defaultFeeCents status payeeDetailsOnFile } }`),
+    q<any>(`{ comedians(orderBy: { stageName: asc }, take: 200) { id stageName legalName email phone homeCity defaultFeeCents status payeeDetailsOnFile } }`),
     q<any>(`query($now: DateTime!) { shows(where: { startsAt: { gte: $now }, status: { notIn: [cancelled, settled] } }, orderBy: { startsAt: asc }, take: 30) { id title startsAt lineup { id role status comedian { id } } } }`, { now }),
   ]);
   const active = comedians.filter((c: any) => c.status !== 'inactive');
@@ -40,10 +41,13 @@ export default async function TalentPage() {
         ) : <Empty>No upcoming shows.</Empty>}
       </Section>
       <Section title="Comedians">
+        <div className="flex flex-wrap gap-2 pb-2"><ComedianForm /></div>
+        {active.length ? null : <Empty>No comedians yet. Add the first one to start booking.</Empty>}
         {active.map((c: any) => (
           <Row key={c.id}>
             <span className="min-w-0"><span className="font-medium">{c.stageName}</span> <Meta>{c.homeCity}</Meta></span>
             <span className="inline-flex flex-wrap items-center justify-end gap-3"><Meta>{money(c.defaultFeeCents)} default · payee {c.payeeDetailsOnFile ? 'on file' : 'missing'}</Meta><Status value={c.status} /><ActionButton op="setComedianStatus" vars={{ comedianId: c.id, status: 'inactive' }} confirm={`Retire ${c.stageName}? They leave booking pickers; past shows and pay stay.`}>Retire</ActionButton></span>
+            <ComedianForm key={c.id + c.stageName + c.payeeDetailsOnFile + c.defaultFeeCents} comedian={{ id: c.id, stageName: c.stageName || '', legalName: c.legalName || '', email: c.email || '', phone: c.phone || '', homeCity: c.homeCity || '', defaultFeeCents: c.defaultFeeCents || 0, payeeDetailsOnFile: !!c.payeeDetailsOnFile }} />
           </Row>
         ))}
       </Section>

@@ -5850,6 +5850,7 @@ type Mutation {
   offerSlot(showId: ID!, comedianId: ID!, role: String!, position: Int, setMinutes: Int, feeCents: Int, idempotencyKey: String!): JSON
   confirmSlot(slotId: ID!, idempotencyKey: String!): JSON
   setComedianStatus(comedianId: ID!, status: String!, idempotencyKey: String!): JSON
+  saveComedian(comedianId: ID, stageName: String, legalName: String, email: String, phone: String, homeCity: String, defaultFeeCents: Int, payeeDetailsOnFile: Boolean, idempotencyKey: String!): JSON
   issueComp(showId: ID!, tierId: ID!, quantity: Int!, recipientName: String!, recipientEmail: String, reason: String!, approvalId: ID, idempotencyKey: String!): JSON
   checkInTicket(tokenOrCode: String!, showId: ID!, method: String, scannedAt: String, idempotencyKey: String!): JSON
   seatParty(orderId: ID!, tableIds: [ID!]!, showId: ID!, serverId: ID, idempotencyKey: String!): JSON

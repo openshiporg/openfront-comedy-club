@@ -1635,7 +1635,8 @@ var Comedian = domainList({
   runs: (0, import_fields7.relationship)({ ref: "Run.headliner", many: true }),
   signups: (0, import_fields7.relationship)({ ref: "OpenMicSignup.comedian", many: true }),
   payouts: (0, import_fields7.relationship)({ ref: "ComedianPayout.comedian", many: true })
-}, "canManageTalent", false);
+  // the bookkeeper pays comedians, so the payouts role reads who they are; only the talent role edits them
+}, "canManageTalent", false, false, void 0, ["canManagePayouts"]);
 
 // features/keystone/models/ComedianPayout.ts
 var import_fields8 = require("@keystone-6/core/fields");
@@ -3839,6 +3840,52 @@ async function setSalesWindow(_, a, c) {
     await audit(tx, c, "sales_window_set", "PriceTier", tier.id, { salesStartAt: tier.salesStartAt, salesEndAt: tier.salesEndAt }, { salesStartAt: after.salesStartAt, salesEndAt: after.salesEndAt });
     return { tierId: after.id, salesStartAt: after.salesStartAt, salesEndAt: after.salesEndAt };
   });
+}
+async function saveComedian(_, a, c) {
+  const talent = !!c.session?.itemId && c.session.data?.role?.canManageTalent === true;
+  if (!talent) requirePermission(c, "canManagePayouts");
+  const text44 = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : void 0;
+  return command(c, "saveComedian", a, async (tx) => {
+    const data = {};
+    if (talent) {
+      const stageName = text44(a.stageName, 120);
+      if (stageName !== void 0) {
+        if (!stageName) throw new Error("Stage name is required");
+        data.stageName = stageName;
+      }
+      const email = text44(a.email, 200);
+      if (email !== void 0) {
+        if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Enter a valid email");
+        data.email = email.toLowerCase();
+      }
+      for (const [k, max] of [["phone", 40], ["homeCity", 120]]) {
+        const v = text44(a[k], max);
+        if (v !== void 0) data[k] = v;
+      }
+      if (a.defaultFeeCents !== void 0 && a.defaultFeeCents !== null) {
+        if (!Number.isSafeInteger(a.defaultFeeCents) || a.defaultFeeCents < 0 || a.defaultFeeCents > 1e8) throw new Error("Enter a fee of zero or more");
+        data.defaultFeeCents = a.defaultFeeCents;
+      }
+    }
+    const legalName = text44(a.legalName, 200);
+    if (legalName !== void 0) data.legalName = legalName;
+    if (typeof a.payeeDetailsOnFile === "boolean") data.payeeDetailsOnFile = a.payeeDetailsOnFile;
+    if (!a.comedianId) {
+      if (!talent) throw new Error("Not authorized");
+      if (!data.stageName) throw new Error("Stage name is required");
+      if (await tx.comedian.count({ where: { stageName: { equals: data.stageName, mode: "insensitive" } } })) throw new Error("A comedian with this stage name already exists");
+      const made = await tx.comedian.create({ data: { defaultFeeCents: 0, ...data, status: "active" } });
+      await audit(tx, c, "created", "Comedian", made.id, null, data);
+      return { id: made.id, stageName: made.stageName };
+    }
+    const before = await tx.comedian.findUnique({ where: { id: String(a.comedianId) } });
+    if (!before) throw new Error("Comedian not found");
+    if (!Object.keys(data).length) throw new Error("Nothing to change");
+    if (data.stageName && await tx.comedian.count({ where: { id: { not: before.id }, stageName: { equals: data.stageName, mode: "insensitive" } } })) throw new Error("A comedian with this stage name already exists");
+    const row = await tx.comedian.update({ where: { id: before.id }, data });
+    await audit(tx, c, "updated", "Comedian", row.id, Object.fromEntries(Object.keys(data).map((k) => [k, before[k]])), data);
+    return { id: row.id, stageName: row.stageName };
+  }, a.comedianId ? "comedian:" + a.comedianId : void 0);
 }
 async function setComedianStatus(_, a, c) {
   requirePermission(c, "canManageTalent");
@@ -6656,6 +6703,7 @@ function extendGraphqlSchema(baseSchema) {
         offerSlot(showId: ID!, comedianId: ID!, role: String!, position: Int, setMinutes: Int, feeCents: Int, idempotencyKey: String!): JSON
         confirmSlot(slotId: ID!, idempotencyKey: String!): JSON
         setComedianStatus(comedianId: ID!, status: String!, idempotencyKey: String!): JSON
+        saveComedian(comedianId: ID, stageName: String, legalName: String, email: String, phone: String, homeCity: String, defaultFeeCents: Int, payeeDetailsOnFile: Boolean, idempotencyKey: String!): JSON
         issueComp(showId: ID!, tierId: ID!, quantity: Int!, recipientName: String!, recipientEmail: String, reason: String!, approvalId: ID, idempotencyKey: String!): JSON
         checkInTicket(tokenOrCode: String!, showId: ID!, method: String, scannedAt: String, idempotencyKey: String!): JSON
         seatParty(orderId: ID!, tableIds: [ID!]!, showId: ID!, serverId: ID, idempotencyKey: String!): JSON
@@ -6743,6 +6791,7 @@ function extendGraphqlSchema(baseSchema) {
         offerSlot: op(offerSlot),
         confirmSlot: op(confirmSlot),
         setComedianStatus: op(setComedianStatus),
+        saveComedian: op(saveComedian),
         issueComp: op(issueComp),
         checkInTicket: op(checkInTicket),
         seatParty: op(seatParty),

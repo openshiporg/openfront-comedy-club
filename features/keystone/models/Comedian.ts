@@ -18,4 +18,5 @@ export const Comedian = domainList({
   runs: relationship({ref:'Run.headliner',many:true}),
   signups: relationship({ref:'OpenMicSignup.comedian',many:true}),
   payouts: relationship({ref:'ComedianPayout.comedian',many:true}),
-}, 'canManageTalent', false);
+// the bookkeeper pays comedians, so the payouts role reads who they are; only the talent role edits them
+}, 'canManageTalent', false, false, undefined, ['canManagePayouts']);

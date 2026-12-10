@@ -14,6 +14,7 @@ const OPS: Record<string, Record<string, string>> = {
   offerSlot: { showId: 'ID!', comedianId: 'ID!', role: 'String!', position: 'Int', setMinutes: 'Int', feeCents: 'Int' },
   confirmSlot: { slotId: 'ID!' },
   setComedianStatus: { comedianId: 'ID!', status: 'String!' },
+  saveComedian: { comedianId: 'ID', stageName: 'String', legalName: 'String', email: 'String', phone: 'String', homeCity: 'String', defaultFeeCents: 'Int', payeeDetailsOnFile: 'Boolean' },
   updateSlotStatus: { slotId: 'ID!', status: 'String!' },
   issueSlotLink: { slotId: 'ID!' },
   issueComp: { showId: 'ID!', tierId: 'ID!', quantity: 'Int!', recipientName: 'String!', recipientEmail: 'String', reason: 'String!', approvalId: 'ID' },

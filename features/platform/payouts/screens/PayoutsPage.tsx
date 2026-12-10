@@ -4,6 +4,7 @@ import { label, money, when } from '../../lib/format';
 import { Page, Tabs, Section, Row, Empty, Stat, Status, Meta, MoreLink } from '../../components/ui';
 import { CloseRun } from '../components/CloseRun';
 import { PayoutActions } from '../components/PayoutActions';
+import { ActionButton } from '../../components/ActionButton';
 
 const TABS = ['draft', 'approved', 'paid', 'void'];
 export default async function PayoutsPage({ searchParams }: { searchParams?: Promise<{ tab?: string; n?: string; s?: string }> }) {
@@ -15,7 +16,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams?: Pro
   const takeS = Math.min(Math.max(parseInt(sp.s || '5', 10) || 5, 5), 200);
   const more = (n: number, s: number) => `/dashboard/platform/payouts?${new URLSearchParams({ tab, n: String(n), s: String(s) })}`;
   const [{ comedianPayouts, comedianPayoutsCount, nothingDue }, { showSettlements, showSettlementsCount }, { runs }] = await Promise.all([
-    q<any>(`query($s: ComedianPayoutStatusType!, $take: Int!) { comedianPayoutsCount(where: { status: { equals: $s }, amountCents: { gt: 0 } }) nothingDue: comedianPayoutsCount(where: { status: { equals: $s }, amountCents: { lte: 0 } }) comedianPayouts(where: { status: { equals: $s }, amountCents: { gt: 0 } }, orderBy: { createdAt: desc }, take: $take) { id status amountCents method reference comedian { stageName } show { title startsAt } run { notes startAt } } }`, { s: tab, take }),
+    q<any>(`query($s: ComedianPayoutStatusType!, $take: Int!) { comedianPayoutsCount(where: { status: { equals: $s }, amountCents: { gt: 0 } }) nothingDue: comedianPayoutsCount(where: { status: { equals: $s }, amountCents: { lte: 0 } }) comedianPayouts(where: { status: { equals: $s }, amountCents: { gt: 0 } }, orderBy: { createdAt: desc }, take: $take) { id status amountCents method reference comedian { id stageName payeeDetailsOnFile } show { title startsAt } run { notes startAt } } }`, { s: tab, take }),
     q<any>(`query($take: Int!) { showSettlementsCount showSettlements(orderBy: { createdAt: desc }, take: $take) { id status netCents ticketGrossCents feesCents refundsCents foodBeverageGrossCents minimumShortfallRevenueCents tipsCents talentCostCents show { title startsAt } } }`, { take: takeS }),
     seesRuns ? q<any>(`{ runs(orderBy: { startAt: desc }, take: 10) { id status runFeeCents startAt notes headliner { stageName } shows { status } } }`) : { runs: [] },
   ]);
@@ -28,7 +29,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams?: Pro
           <Row key={p.id} className="flex-nowrap items-start gap-x-3">
             <div className="min-w-0 flex-1 space-y-2">
   <span className="block min-w-0"><span className="font-medium">{p.comedian?.stageName}</span> <Meta>{p.show ? `${p.show.title} · ${when(p.show.startsAt, tz)}` : p.run ? `Run fee · ${p.run.notes || ''} · ${when(p.run.startAt, tz, 'day')}` : 'Manual payout'} · {p.method}{p.reference ? ` ${p.reference}` : ''}</Meta></span>
-              <PayoutActions id={p.id} status={p.status} />
+              {p.status === 'draft' && p.comedian && !p.comedian.payeeDetailsOnFile ? <div className="space-y-2"><p className="text-xs text-muted-foreground">Payee details are missing, so this cannot be approved yet.</p><ActionButton op="saveComedian" vars={{ comedianId: p.comedian.id, payeeDetailsOnFile: true }} confirm={`Confirm you hold ${p.comedian.stageName}'s tax form and payment details?`}>Payee details received</ActionButton></div> : <PayoutActions id={p.id} status={p.status} />}
             </div>
             <span className="shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums">{money(p.amountCents)}</span>
           </Row>

@@ -119,6 +119,35 @@ export async function setSalesWindow(_:any,a:any,c:any){
 
 /** Retire (inactive) or reactivate a comedian. History (slots, payouts, statements) is kept; retired comics leave booking pickers.
  *  Retiring is refused while they still hold an offered or confirmed slot on a show that has not happened yet. */
+/** Adds a comedian or edits one. The talent role edits everything; the payouts role may only record the legal name and that payee details are on file. */
+export async function saveComedian(_:any,a:any,c:any) {
+ const talent=!!c.session?.itemId&&c.session.data?.role?.canManageTalent===true;
+ if(!talent) requirePermission(c,'canManagePayouts');
+ const text=(v:any,max:number)=>typeof v==='string'?v.trim().slice(0,max):undefined;
+ return command(c,'saveComedian',a,async tx=>{
+  const data:any={};
+  if(talent){
+   const stageName=text(a.stageName,120); if(stageName!==undefined){ if(!stageName) throw new Error('Stage name is required'); data.stageName=stageName; }
+   const email=text(a.email,200); if(email!==undefined){ if(email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Enter a valid email'); data.email=email.toLowerCase(); }
+   for(const [k,max] of [['phone',40],['homeCity',120]] as const){ const v=text(a[k],max); if(v!==undefined) data[k]=v; }
+   if(a.defaultFeeCents!==undefined&&a.defaultFeeCents!==null){ if(!Number.isSafeInteger(a.defaultFeeCents)||a.defaultFeeCents<0||a.defaultFeeCents>100000000) throw new Error('Enter a fee of zero or more'); data.defaultFeeCents=a.defaultFeeCents; }
+  }
+  const legalName=text(a.legalName,200); if(legalName!==undefined) data.legalName=legalName;
+  if(typeof a.payeeDetailsOnFile==='boolean') data.payeeDetailsOnFile=a.payeeDetailsOnFile;
+  if(!a.comedianId){
+   if(!talent) throw new Error('Not authorized');
+   if(!data.stageName) throw new Error('Stage name is required');
+   if(await tx.comedian.count({where:{stageName:{equals:data.stageName,mode:'insensitive'}}})) throw new Error('A comedian with this stage name already exists');
+   const made=await tx.comedian.create({data:{defaultFeeCents:0,...data,status:'active'}});
+   await audit(tx,c,'created','Comedian',made.id,null,data); return {id:made.id,stageName:made.stageName};
+  }
+  const before=await tx.comedian.findUnique({where:{id:String(a.comedianId)}}); if(!before) throw new Error('Comedian not found');
+  if(!Object.keys(data).length) throw new Error('Nothing to change');
+  if(data.stageName&&await tx.comedian.count({where:{id:{not:before.id},stageName:{equals:data.stageName,mode:'insensitive'}}})) throw new Error('A comedian with this stage name already exists');
+  const row=await tx.comedian.update({where:{id:before.id},data});
+  await audit(tx,c,'updated','Comedian',row.id,Object.fromEntries(Object.keys(data).map(k=>[k,(before as any)[k]])),data); return {id:row.id,stageName:row.stageName};
+ },a.comedianId?'comedian:'+a.comedianId:undefined);
+}
 export async function setComedianStatus(_:any,a:any,c:any) {
  requirePermission(c,'canManageTalent');
  if(!['active','inactive'].includes(a.status)) throw new Error('Status must be active or inactive');

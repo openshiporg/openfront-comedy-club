@@ -98,6 +98,7 @@ export function extendGraphqlSchema(baseSchema: GraphQLSchema) {
         offerSlot(showId: ID!, comedianId: ID!, role: String!, position: Int, setMinutes: Int, feeCents: Int, idempotencyKey: String!): JSON
         confirmSlot(slotId: ID!, idempotencyKey: String!): JSON
         setComedianStatus(comedianId: ID!, status: String!, idempotencyKey: String!): JSON
+        saveComedian(comedianId: ID, stageName: String, legalName: String, email: String, phone: String, homeCity: String, defaultFeeCents: Int, payeeDetailsOnFile: Boolean, idempotencyKey: String!): JSON
         issueComp(showId: ID!, tierId: ID!, quantity: Int!, recipientName: String!, recipientEmail: String, reason: String!, approvalId: ID, idempotencyKey: String!): JSON
         checkInTicket(tokenOrCode: String!, showId: ID!, method: String, scannedAt: String, idempotencyKey: String!): JSON
         seatParty(orderId: ID!, tableIds: [ID!]!, showId: ID!, serverId: ID, idempotencyKey: String!): JSON
@@ -185,6 +186,7 @@ export function extendGraphqlSchema(baseSchema: GraphQLSchema) {
         offerSlot: op(ops.offerSlot),
         confirmSlot: op(ops.confirmSlot),
         setComedianStatus: op(ops.setComedianStatus),
+        saveComedian: op(ops.saveComedian),
         issueComp: op(night.issueComp),
         checkInTicket: op(ops.checkInTicket),
         seatParty: op(ops.seatParty),
