@@ -1,6 +1,7 @@
 import { LOGO_ICONS } from './icon-registry';
-export const DEFAULT_STORE_LOGO_ICON = LOGO_ICONS.find((icon) => icon.id === 'contrast-ai')!.lightSvg;
-export const DEFAULT_STORE_LOGO_COLOR = '330';
+export const DEFAULT_STORE_LOGO_ICON = LOGO_ICONS.find((icon) => icon.id === 'stage-mic')!.lightSvg;
+// 0: the mark is drawn in the storefront's own gold, so it is shown as drawn.
+export const DEFAULT_STORE_LOGO_COLOR = '0';
 
 // This module is intentionally browser-safe. Server-only SVG parsing and
 // sanitization lives under features/keystone/utils/storeLogo.ts.

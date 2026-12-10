@@ -83,7 +83,7 @@ export default async function Home() {
             {next ? (
               <p className="sf-rise mt-5 text-base text-neutral-700 [animation-delay:160ms] sm:text-lg">
                 <span className="text-neutral-500">{tonight.length ? 'Tonight' : 'Next up'}</span> <span className="font-medium text-neutral-900">{next.title}</span><br />
-                {showTime(next.startsAt, 'date', zone)} · {times(next)}
+                {showTime(next.startsAt, 'date', zone)}<span className="max-sm:hidden"> · </span><br className="sm:hidden" />{times(next)}
               </p>
             ) : null}
             <div className="sf-rise mt-8 flex flex-wrap gap-3 [animation-delay:240ms]">

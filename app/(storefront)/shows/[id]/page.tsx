@@ -91,9 +91,9 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
               <dl className="grid gap-4 text-sm sm:grid-cols-2">
                 {show.doorsAt ? <div><dt className="font-semibold text-neutral-900">Doors</dt><dd className="text-neutral-600">{showTime(show.doorsAt, 'time', zone)}, show at {showTime(show.startsAt, 'time', zone)}</dd></div> : null}
                 <div><dt className="font-semibold text-neutral-900">Age</dt><dd className="text-neutral-600">{ageLabel(show.ageRestriction)}{show.ageRestriction !== 'all' ? ' with valid ID' : ''}</dd></div>
-                {venue.drinkMinimumItems ? <div><dt className="font-semibold text-neutral-900">At your table</dt><dd className="text-neutral-600">{venue.drinkMinimumItems}-item minimum per guest. <Link href="/menu" className="underline underline-offset-4">See the menu</Link></dd></div> : null}
-                {venue.address ? <div><dt className="font-semibold text-neutral-900">Location</dt><dd className="text-neutral-600"><a className="underline underline-offset-4" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name} ${venue.address}`)}`} target="_blank" rel="noreferrer">{venue.address}</a></dd></div> : null}
-                <div><dt className="font-semibold text-neutral-900">Refunds</dt><dd className="text-neutral-600"><Link href="/policies#refunds" className="underline underline-offset-4">Refund policy</Link></dd></div>
+                {venue.drinkMinimumItems ? <div><dt className="font-semibold text-neutral-900">At your table</dt><dd className="text-neutral-600">{venue.drinkMinimumItems}-item minimum per guest. <Link href="/menu" className="inline-flex min-h-11 items-center underline underline-offset-4">See the menu</Link></dd></div> : null}
+                {venue.address ? <div><dt className="font-semibold text-neutral-900">Location</dt><dd className="text-neutral-600"><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name} ${venue.address}`)}`} target="_blank" rel="noreferrer">{venue.address}</a></dd></div> : null}
+                <div><dt className="font-semibold text-neutral-900">Refunds</dt><dd className="text-neutral-600"><Link href="/policies#refunds" className="inline-flex min-h-11 items-center underline underline-offset-4">Refund policy</Link></dd></div>
               </dl>
             </section>
           ) : null}

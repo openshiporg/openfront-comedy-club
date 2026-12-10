@@ -37,16 +37,15 @@ export function ShowFinder({ shows, days }: { shows: FinderShow[]; days: string[
             <ul className="divide-y divide-neutral-100">
               {g.rows.map((s) => (
                 <li key={s.id}>
-                  <Link href={`/shows/${s.id}`} className="group flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-                    <span className="min-w-0 flex-1 basis-56">
+                  <Link href={`/shows/${s.id}`} className="group grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5">
+                    <span className="min-w-0">
                       <span className="block font-medium text-neutral-950 group-hover:text-[var(--brand-accent)]">{s.title}</span>
-                      <span className="block truncate text-sm text-neutral-500">{[s.time || s.when, s.room, s.age].filter(Boolean).join(' · ')}</span>
-                      {s.lineup ? <span className="block truncate text-sm text-neutral-600">{s.lineup}</span> : null}
+                      <span className="block text-sm text-neutral-500 sm:truncate">{[s.time || s.when, s.room, s.age].filter(Boolean).join(' · ')}</span>
+                      {s.lineup ? <span className="block text-sm text-neutral-600 sm:truncate">{s.lineup}</span> : null}
                     </span>
-                    <span className="flex shrink-0 items-center gap-3 text-sm">
+                    <span className="flex shrink-0 flex-col items-end gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
                       {typeof s.left === 'number' && s.left > 0 && s.left <= 20 ? <span className="rounded-full border border-[var(--brand-accent)]/50 px-2 py-0.5 text-xs font-medium text-[var(--brand-accent)]">{s.left} left</span> : null}
-                      <span className="tabular-nums text-neutral-800">{s.from}</span>
-                      <span aria-hidden className="text-[var(--brand-accent)] transition group-hover:translate-x-0.5">→</span>
+                      <span className="whitespace-nowrap tabular-nums text-neutral-800">{s.from} <span aria-hidden className="ml-1 inline-block text-[var(--brand-accent)] transition group-hover:translate-x-0.5">→</span></span>
                     </span>
                   </Link>
                 </li>
