@@ -30,7 +30,7 @@ export async function doorBoard(_: unknown, a: { showId?: string; term?: string 
         assignments: { where: { status: 'seated' }, select: { id: true, status: true, partySize: true, tables: { select: { id: true, label: true } }, ticketOrder: { select: { name: true, orderNumber: true } }, checks: { where: { status: { in: ['open', 'presented'] } }, select: { id: true } } } },
         occupancies: { where: { occupancyKey: { not: null } }, select: { table: { select: { id: true } }, hold: { select: { id: true } }, assignment: { select: { id: true } } } },
         orders: { where: { status: { in: ['paid', 'partially_refunded', 'comp'] }, tableAssignment: null }, take: 100, select: { id: true, name: true, partySize: true, orderNumber: true } },
-        checks: { where: { status: { in: ['open', 'presented'] } }, select: { id: true, status: true, guestCount: true, minimumItemsRequired: true, seatingAssignment: { select: { tables: { select: { label: true } } } }, items: { where: { voided: false, countsTowardMinimum: true }, select: { qty: true } } } },
+        checks: { where: { status: { in: ['open', 'presented'] } }, orderBy: { createdAt: 'asc' }, select: { id: true, status: true, guestCount: true, minimumItemsRequired: true, minimumUnitPriceCents: true, minimumCentsFloor: true, taxBps: true, seatingAssignment: { select: { tables: { select: { label: true } } } }, items: { orderBy: { createdAt: 'asc' }, select: { id: true, name: true, qty: true, priceCents: true, voided: true, countsTowardMinimum: true } } } },
       },
     }),
     db.ticket.count({ where: { showId: current.id, status: live } }),
@@ -42,12 +42,14 @@ export async function doorBoard(_: unknown, a: { showId?: string; term?: string 
   const remaining = Math.max(0, num(s?.capacity) - tiers.reduce((n, t) => n + (t.sold ?? 0) + (t.held ?? 0), 0));
   const show = {
     ...s, soldCount, heldCount, checkedInCount, remaining,
-    checks: (s?.checks ?? []).map((k) => ({ id: k.id, status: k.status, guestCount: k.guestCount, seatingAssignment: k.seatingAssignment, minimumItemsMet: k.items.reduce((n, i) => n + (i.qty ?? 0), 0) >= num(k.minimumItemsRequired) })),
+    // the bill lines go only to staff who run checks; the door sees the table, the party and whether the minimum is met
+    checks: (s?.checks ?? []).map((k) => ({ id: k.id, status: k.status, guestCount: k.guestCount, minimumItemsRequired: k.minimumItemsRequired, minimumUnitPriceCents: k.minimumUnitPriceCents, minimumCentsFloor: k.minimumCentsFloor, taxBps: k.taxBps, seatingAssignment: k.seatingAssignment, items: can.checks ? k.items : [], minimumItemsMet: k.items.filter((i) => !i.voided && i.countsTowardMinimum).reduce((n, i) => n + (i.qty ?? 0), 0) >= num(k.minimumItemsRequired) })),
   };
   const term = String(a.term || '').trim().slice(0, 80);
   const found = term ? await db.ticket.findMany({
     where: { showId: current.id, OR: [{ holderName: { contains: term, mode: 'insensitive' as const } }, { ticketCode: { contains: term, mode: 'insensitive' as const } }, { order: { OR: [{ name: { contains: term, mode: 'insensitive' as const } }, { email: { contains: term, mode: 'insensitive' as const } }, { orderNumber: { contains: term, mode: 'insensitive' as const } }] } }] },
     orderBy: { holderName: 'asc' }, take: 25, select: { id: true, ticketCode: true, status: true, holderName: true, order: { select: { orderNumber: true, name: true } } },
   }) : [];
-  return { shows, show, found, can };
+  const menu = can.checks ? await db.menuItem.findMany({ where: { active: true }, orderBy: { name: 'asc' }, take: 100, select: { id: true, name: true, priceCents: true } }) : [];
+  return { shows, show, found, can, menu };
 }

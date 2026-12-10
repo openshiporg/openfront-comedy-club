@@ -224,8 +224,8 @@ var init_saleWindow = __esm({
 
 // features/keystone/lib/waitlist.ts
 function offerExpiry(now, showStartsAt, minutes = OFFER_MINUTES) {
-  const at = new Date(Math.min(now.getTime() + minutes * 6e4, showStartsAt.getTime()));
-  return at.getTime() > now.getTime() ? at : null;
+  const at2 = new Date(Math.min(now.getTime() + minutes * 6e4, showStartsAt.getTime()));
+  return at2.getTime() > now.getTime() ? at2 : null;
 }
 function tierFor(size, tiers, showRemaining, now) {
   if (size > showRemaining) return null;
@@ -244,12 +244,14 @@ function planOffers(entries, tiers, showRemaining, now) {
   }
   return offers;
 }
-var OFFER_MINUTES;
+var import_node_crypto4, OFFER_MINUTES, offerToken;
 var init_waitlist = __esm({
   "features/keystone/lib/waitlist.ts"() {
     "use strict";
+    import_node_crypto4 = __toESM(require("node:crypto"));
     init_saleWindow();
     OFFER_MINUTES = 120;
+    offerToken = (holdKey) => import_node_crypto4.default.createHmac("sha256", process.env.SESSION_SECRET || "").update("waitlist\0" + holdKey).digest("hex");
   }
 });
 
@@ -279,20 +281,19 @@ async function offerFreedSeats(tx, context, showId) {
     const entry = waiting.find((w) => w.id === o.entryId);
     const claimed = await tx.waitlistEntry.updateMany({ where: { id: entry.id, status: "waiting" }, data: { status: "offered", offeredAt: now, offerExpiresAt: expiresAt } });
     if (claimed.count !== 1) continue;
-    const token = import_node_crypto4.default.randomBytes(32).toString("hex");
-    const hold = await tx.inventoryHold.create({ data: { holdKey: code("H"), showId, priceTierId: o.tierId, quantity: o.quantity, cartToken: hash(token), status: "active", expiresAt, waitlistEntryId: entry.id } });
+    const holdKey = code("H");
+    const token = offerToken(holdKey);
+    const hold = await tx.inventoryHold.create({ data: { holdKey, showId, priceTierId: o.tierId, quantity: o.quantity, cartToken: hash(token), status: "active", expiresAt, waitlistEntryId: entry.id } });
     await tx.priceTier.update({ where: { id: o.tierId }, data: { held: { increment: o.quantity } } });
     await audit(tx, context, "offered", "WaitlistEntry", entry.id, { status: "waiting" }, { status: "offered", holdKey: hold.holdKey, quantity: o.quantity, expiresAt });
     made.push(entry.id);
   }
   return made;
 }
-var import_node_crypto4;
 var init_waitlistCore = __esm({
   "features/keystone/mutations/waitlistCore.ts"() {
     "use strict";
     init_capacity();
-    import_node_crypto4 = __toESM(require("node:crypto"));
     init_commands();
     init_waitlist();
   }
@@ -965,15 +966,205 @@ var init_checkoutProviderObservation = __esm({
   }
 });
 
+// features/keystone/lib/email-layout.ts
+function storeNameFromEnv(fallback = "Comedy Club") {
+  const match = /^\s*"?([^"<]+?)"?\s*</.exec(process.env.SMTP_FROM || "");
+  return match?.[1]?.trim() || fallback;
+}
+function emailButton(label, href) {
+  return `<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:8px 0 24px;">
+<tr><td class="em-btn" align="center" bgcolor="${C.button}" style="border-radius:8px;background:${C.button};">
+<a class="em-btn-a" href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:600;line-height:20px;color:${C.buttonText};text-decoration:none;border-radius:8px;">${escapeHtml(label)}</a>
+</td></tr></table>`;
+}
+function emailHeading(text44) {
+  return `<h2 class="em-text" style="margin:24px 0 12px;font-family:${FONT};font-size:13px;line-height:18px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:${C.subtle};">${escapeHtml(text44)}</h2>`;
+}
+function emailItems(items) {
+  const rows = items.map(
+    (item) => `<tr>
+<td class="em-line" style="padding:14px 0;border-bottom:1px solid ${C.line};font-family:${FONT};vertical-align:top;">
+<div class="em-text" style="font-size:15px;line-height:21px;font-weight:600;color:${C.text};">${escapeHtml(item.title)}</div>
+<div class="em-muted" style="font-size:13px;line-height:19px;color:${C.muted};">${[item.detail, `Qty ${item.quantity}`].filter(Boolean).map(escapeHtml).join(" \xB7 ")}</div>
+</td>
+<td class="em-line em-text" align="right" style="padding:14px 0 14px 12px;border-bottom:1px solid ${C.line};font-family:${FONT};font-size:15px;line-height:21px;color:${C.text};vertical-align:top;white-space:nowrap;">${escapeHtml(item.amount || "")}</td>
+</tr>`
+  ).join("");
+  return `<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 8px;border-top:1px solid ${C.line};" class="em-line">${rows}</table>`;
+}
+function emailTotals(rows) {
+  const last = rows.length - 1;
+  const body = rows.map((row, i) => {
+    const strong = i === last;
+    const style = strong ? `padding:12px 0 0;border-top:1px solid ${C.line};font-size:17px;line-height:24px;font-weight:700;color:${C.text};` : `padding:4px 0;font-size:14px;line-height:20px;color:${C.muted};`;
+    const cls = strong ? "em-line em-text" : "em-muted";
+    return `<tr><td class="${cls}" style="font-family:${FONT};${style}">${escapeHtml(row.label)}</td><td class="${cls}" align="right" style="font-family:${FONT};${style}white-space:nowrap;">${escapeHtml(row.value)}</td></tr>`;
+  }).join("");
+  return `<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:8px 0 8px;">${body}</table>`;
+}
+function emailLayout(input) {
+  const store = escapeHtml(input.storeName || storeNameFromEnv());
+  const support = escapeHtml(input.supportEmail || SUPPORT_EMAIL);
+  return `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>${escapeHtml(input.title)}</title>
+<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
+a { color:${C.link}; }
+@media (max-width: 620px) { .em-pad { padding-left:20px !important; padding-right:20px !important; } }
+@media (prefers-color-scheme: dark) {
+  .em-canvas { background:#09090b !important; }
+  .em-card { background:#18181b !important; border-color:#27272a !important; }
+  .em-text { color:#fafafa !important; }
+  .em-muted { color:#a1a1aa !important; }
+  .em-line { border-color:#3f3f46 !important; }
+  .em-panel { background:#27272a !important; border-color:#3f3f46 !important; color:#fafafa !important; }
+  .em-btn { background:#fafafa !important; }
+  .em-btn-a { color:#18181b !important; }
+  .em-link { color:#fafafa !important; }
+}
+[data-ogsc] .em-text { color:#fafafa !important; }
+[data-ogsc] .em-muted { color:#a1a1aa !important; }
+[data-ogsb] .em-canvas { background:#09090b !important; }
+[data-ogsb] .em-card { background:#18181b !important; }
+</style>
+</head>
+<body class="em-canvas" style="margin:0;padding:0;background:${C.canvas};">
+${input.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(input.preheader)}</div>` : ""}
+<table role="presentation" class="em-canvas" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="${C.canvas}" style="background:${C.canvas};">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:600px;">
+<tr><td class="em-pad" style="padding:8px 32px 20px;font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;letter-spacing:-0.01em;"><span class="em-text" style="color:${C.text};">${store}</span></td></tr>
+<tr><td class="em-card" bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.line};border-radius:12px;">
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+<tr><td class="em-pad" style="padding:32px 32px 16px;">
+<h1 class="em-text" style="margin:0 0 16px;font-family:${FONT};font-size:24px;line-height:32px;font-weight:700;letter-spacing:-0.02em;color:${C.text};">${escapeHtml(input.title)}</h1>
+${input.body}
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="em-pad" style="padding:20px 32px 8px;font-family:${FONT};font-size:13px;line-height:20px;color:${C.subtle};">
+<span class="em-muted" style="color:${C.subtle};">${input.footerNote ? `${input.footerNote}<br>` : ""}Questions? Email <a class="em-link" href="mailto:${support}" style="color:${C.muted};text-decoration:underline;">${support}</a>.<br>${store}</span>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+var SUPPORT_EMAIL, FONT, C, escapeHtml, p, emailParagraph, emailMuted;
+var init_email_layout = __esm({
+  "features/keystone/lib/email-layout.ts"() {
+    "use strict";
+    SUPPORT_EMAIL = "hello@comedy-club.openship.org";
+    FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+    C = {
+      canvas: "#f4f4f5",
+      card: "#ffffff",
+      text: "#18181b",
+      muted: "#52525b",
+      subtle: "#71717a",
+      line: "#e4e4e7",
+      panel: "#fafafa",
+      button: "#18181b",
+      buttonText: "#ffffff",
+      link: "#18181b"
+    };
+    escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    p = (html, style = "") => `<p class="em-text" style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:24px;color:${C.text};${style}">${html}</p>`;
+    emailParagraph = p;
+    emailMuted = (html) => `<p class="em-muted" style="margin:0 0 16px;font-family:${FONT};font-size:14px;line-height:22px;color:${C.muted};">${html}</p>`;
+  }
+});
+
+// features/keystone/lib/ticketEmail.ts
+function storefrontBase() {
+  return (process.env.STOREFRONT_URL || process.env.SMTP_STORE_LINK || "").replace(/\/$/, "");
+}
+async function ticketEmail(order, tickets, base = storefrontBase()) {
+  const tz = order.venue.timezone || "America/Chicago";
+  const day = at(order.show.startsAt, tz, { weekday: "long", month: "long", day: "numeric" });
+  const times = [order.show.doorsAt ? `Doors ${at(order.show.doorsAt, tz, { hour: "numeric", minute: "2-digit" })}` : "", `Show ${at(order.show.startsAt, tz, { hour: "numeric", minute: "2-digit" })}`].filter(Boolean).join(" \xB7 ");
+  const attachments = await Promise.all(tickets.map(async (t, i) => ({
+    filename: `ticket-${t.ticketCode}.png`,
+    content: await import_qrcode.default.toBuffer(t.token, { type: "png", margin: 2, width: 360, errorCorrectionLevel: "M" }),
+    cid: `qr${i}@tickets`,
+    contentType: "image/png"
+  })));
+  const ticketHtml = tickets.map((t, i) => `
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border:1px solid #e4e4e7;border-radius:8px;">
+<tr><td align="center" style="padding:16px;background:#ffffff;border-radius:8px;">
+<img src="cid:qr${i}@tickets" width="180" height="180" alt="QR code for ticket ${escapeHtml(t.ticketCode)}" style="display:block;width:180px;height:180px;border:0;">
+<div style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:14px;color:#18181b;">Ticket ${i + 1} of ${tickets.length} \xB7 ${escapeHtml(t.ticketCode)}</div>
+${base ? `<div style="margin-top:6px;font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:14px;"><a href="${escapeHtml(`${base}/tickets/${t.ticketCode}#${t.token}`)}" style="color:#18181b;">Open this ticket</a></div>` : ""}
+</td></tr></table>`).join("");
+  const minimum2 = order.venue.drinkMinimumItems ? ` A ${order.venue.drinkMinimumItems}-item minimum per guest applies at your table.` : "";
+  const html = emailLayout({
+    storeName: order.venue.name,
+    preheader: `${order.show.title}, ${day}. Your tickets are inside.`,
+    title: `Your tickets for ${order.show.title}`,
+    body: `${emailParagraph(`${escapeHtml(day)} \xB7 ${escapeHtml(times)}<br>${escapeHtml([order.show.room?.name, order.venue.name, order.venue.address].filter(Boolean).join(" \xB7 "))}`)}
+${emailMuted(`Show the QR code or the ticket code at the door.${escapeHtml(minimum2)}`)}
+${emailHeading("Tickets")}
+${ticketHtml}
+${emailHeading("Order " + order.orderNumber)}
+${emailItems(order.lines.map((l) => ({ title: l.tierName, quantity: l.quantity, amount: money17(l.lineTotalCents, order.currencyCode) })))}
+${emailTotals([
+      ...order.discountCents ? [{ label: "Discount", value: `\u2212${money17(order.discountCents, order.currencyCode)}` }] : [],
+      { label: "Fees", value: money17(order.feesCents, order.currencyCode) },
+      { label: "Tax", value: money17(order.taxCents, order.currencyCode) },
+      { label: "Total paid", value: money17(order.totalCents, order.currencyCode) }
+    ])}
+${base ? emailButton("Find my order", `${base}/lookup`) : ""}
+${emailMuted("To cancel, use Find my order with this email address and the order number above.")}`
+  });
+  return { subject: `Your tickets: ${order.show.title}, ${day}`, html, attachments };
+}
+async function sendTicketEmail(order, tickets) {
+  if (!order.email) return { sent: false, error: "no_recipient" };
+  if (!process.env.SMTP_HOST) return { sent: false, error: "smtp_not_configured" };
+  try {
+    const transport2 = (0, import_nodemailer.createTransport)({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } });
+    const mail = await ticketEmail(order, tickets);
+    const info = await transport2.sendMail({ to: order.email, from: process.env.SMTP_FROM, ...mail });
+    return { sent: true, messageId: typeof info?.messageId === "string" ? info.messageId : void 0 };
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 200) : "send_failed";
+    console.error("Ticket email failed:", message);
+    return { sent: false, error: message };
+  }
+}
+var import_nodemailer, import_qrcode, money17, at;
+var init_ticketEmail = __esm({
+  "features/keystone/lib/ticketEmail.ts"() {
+    "use strict";
+    import_nodemailer = require("nodemailer");
+    import_qrcode = __toESM(require("qrcode"));
+    init_email_layout();
+    money17 = (cents2, currency22 = "USD") => new Intl.NumberFormat("en-US", { style: "currency", currency: currency22 }).format((cents2 || 0) / 100);
+    at = (d, timeZone, opts) => new Intl.DateTimeFormat("en-US", { timeZone, ...opts }).format(new Date(d));
+  }
+});
+
 // features/keystone/mutations/checkout.ts
 var checkout_exports = {};
 __export(checkout_exports, {
   abandonTicketCheckout: () => abandonTicketCheckout,
   cancelMyTicketOrder: () => cancelMyTicketOrder,
   completeTicketCheckout: () => completeTicketCheckout,
+  emailTicketOrder: () => emailTicketOrder,
+  emailTickets: () => emailTickets,
   finalizePaidOrder: () => finalizePaidOrder,
   refundOrderInternal: () => refundOrderInternal,
   refundTicketOrder: () => refundTicketOrder,
+  retryTicketRefund: () => retryTicketRefund,
   settleStalePendingCheckouts: () => settleStalePendingCheckouts,
   startTicketCheckout: () => startTicketCheckout,
   ticketOrderConfirmation: () => ticketOrderConfirmation,
@@ -991,7 +1182,12 @@ async function startTicketCheckout(_, input, context) {
     const hold = await tx.inventoryHold.findUnique({ where: { id: lookup.id }, include: { show: { include: { room: { include: { venue: true } } } }, lines: { include: { priceTier: true } }, priceTier: true, tables: true, redemption: { include: { promoCode: true } } } });
     prove(hold, input.cartToken);
     if (hold.status !== "active" || hold.expiresAt <= /* @__PURE__ */ new Date() || hold.show.status !== "on_sale") throw new Error("Hold expired");
-    if (await tx.ticketOrder.count({ where: { hold: { id: hold.id } } })) throw new Error("Checkout already started");
+    const started = await tx.ticketOrder.findFirst({ where: { hold: { id: hold.id } } });
+    if (started) {
+      if (started.status !== "pending_payment") throw new Error("Checkout already started");
+      await tx.ticketOrder.update({ where: { id: started.id }, data: { secretKey: hash(secret25) } });
+      return { orderId: started.id, orderNumber: started.orderNumber, totalCents: started.totalCents, currencyCode: "USD", expiresAt: hold.expiresAt };
+    }
     if (hold.show.ageRestriction !== "all" && input.ageAttested !== true) throw new Error("Age confirmation required");
     const venue = hold.show.room.venue;
     const promo = hold.redemption?.status === "reserved" ? hold.redemption.promoCode : null;
@@ -1076,6 +1272,27 @@ async function cardOf(provider, observed) {
   }
   return {};
 }
+async function emailTickets(context, orderId) {
+  try {
+    const o = await context.prisma.ticketOrder.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true, email: true, name: true, currencyCode: true, totalCents: true, feesCents: true, taxCents: true, discountCents: true, lines: { select: { tierName: true, quantity: true, lineTotalCents: true } }, tickets: { where: { status: "valid" }, orderBy: { createdAt: "asc" }, select: { ticketCode: true } }, show: { select: { title: true, startsAt: true, doorsAt: true, room: { select: { name: true, venue: { select: { name: true, address: true, timezone: true, drinkMinimumItems: true } } } } } } } });
+    if (!o?.tickets.length) return { sent: false, error: "no_tickets" };
+    const result = await sendTicketEmail({ ...o, venue: o.show.room?.venue || { name: "The club" } }, o.tickets.map((t) => ({ ticketCode: t.ticketCode, token: ticketToken(t.ticketCode) })));
+    await audit(context.prisma, context, result.sent ? "tickets_emailed" : "tickets_email_failed", "TicketOrder", o.id, null, { to: o.email, tickets: o.tickets.length, ...result });
+    return result;
+  } catch (error) {
+    console.error("Ticket email step failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown");
+    return { sent: false, error: "failed" };
+  }
+}
+async function emailTicketOrder(_, a, context) {
+  if (!["canManageOrders", "canManageDoor"].some((p2) => permissions[p2]({ session: context.session }))) throw new Error("Not authorized");
+  const order = await context.prisma.ticketOrder.findUnique({ where: { id: String(a.orderId || "") }, select: { id: true, status: true } });
+  if (!order) throw new Error("Order not found");
+  if (!["paid", "partially_refunded", "comp"].includes(order.status)) throw new Error("Only a paid order has tickets to send");
+  const r = await emailTickets(context, order.id);
+  if (!r.sent) throw new Error("The email could not be sent; try again");
+  return r;
+}
 async function verifyAndFinalize(context, order) {
   const session = order.paymentCollection?.paymentSessions?.find((s) => s.isSelected);
   const intent = session?.data?.paymentIntentId;
@@ -1091,10 +1308,11 @@ async function verifyAndFinalize(context, order) {
   if (observed.status !== "succeeded") return { status: "pending" };
   assertCheckoutProviderObservation(observed, order.totalCents, order.currencyCode);
   const card = await cardOf(provider, observed);
-  await context.prisma.$transaction(async (tx) => {
+  const before = await context.prisma.$transaction(async (tx) => {
     await lockTransactionKey(tx, "show:" + order.showId);
-    await finalizePaidOrder(tx, context, order.id, provider, intent, card);
+    return finalizePaidOrder(tx, context, order.id, provider, intent, card);
   }, { timeout: 2e4 });
+  if (before?.status === "pending_payment") await emailTickets(context, order.id);
   const showNow = await context.prisma.show.findUnique({ where: { id: order.showId }, select: { status: true } });
   if (showNow?.status === "cancelled") {
     try {
@@ -1120,6 +1338,14 @@ async function abandonPending(context, order) {
     return "paid";
   }
   if (!["canceled", "requires_payment_method"].includes(observed.status)) return "pending";
+  if (intent && observed.status !== "canceled") {
+    const r = await cancelPayment({ provider, paymentId: intent, idempotencyKey: hash("checkout-cancel:" + order.id) });
+    if (r.status === "succeeded") {
+      await verifyAndFinalize(context, order);
+      return "paid";
+    }
+    if (r.status !== "cancelled") return "pending";
+  }
   await context.prisma.$transaction(async (tx) => {
     await lockTransactionKey(tx, "show:" + order.showId);
     const fresh = await tx.ticketOrder.updateMany({ where: { id: order.id, status: "pending_payment" }, data: { status: "cancelled" } });
@@ -1159,7 +1385,7 @@ async function ticketOrderConfirmation(_, input, context) {
 async function refundOrderInternal(context, a) {
   const live = a.includeCheckedIn ? ["valid", "checked_in"] : ["valid"];
   const prisma = context.prisma;
-  const reserved = await command(context, "refundTicketOrder", { ...a }, async (tx) => {
+  const reserved = a.reserved ?? await command(context, "refundTicketOrder", { ...a }, async (tx) => {
     const order = await tx.ticketOrder.findUnique({ where: { id: a.orderId }, include: { payments: true, tickets: { include: { line: true } } } });
     if (!order || !["paid", "partially_refunded"].includes(order.status)) throw new Error("Order is not refundable");
     if (await tx.refund.count({ where: { orderId: order.id, status: { in: ["processing", "unknown"] } } })) throw new Error("A refund on this order is still being confirmed. Wait for it or retry that refund first");
@@ -1181,7 +1407,8 @@ async function refundOrderInternal(context, a) {
   let result;
   let finalStatus = "unknown";
   try {
-    result = await refundPayment({ provider, paymentId: reserved.providerPaymentId, amount: reserved.amount, currency: reserved.currencyCode, idempotencyKey: "refund:" + a.idempotencyKey });
+    const sent = a.retry ? ((await getPaymentStatus({ provider, paymentId: reserved.providerPaymentId })).refunds || []).find((r) => r.metadata?.restaurantRefundKey === "refund:" + a.idempotencyKey) : null;
+    result = sent ? { refundId: sent.id, status: sent.status } : await refundPayment({ provider, paymentId: reserved.providerPaymentId, amount: reserved.amount, currency: reserved.currencyCode, idempotencyKey: "refund:" + a.idempotencyKey });
     finalStatus = refundOutcome(result.status);
   } catch {
     finalStatus = "unknown";
@@ -1203,6 +1430,10 @@ async function refundOrderInternal(context, a) {
     }
     const remainingValid = await tx.ticket.count({ where: { orderId: a.orderId, status: { in: ["valid", "checked_in"] } } });
     await tx.ticketOrder.update({ where: { id: a.orderId }, data: { status: remainingValid ? "partially_refunded" : "refunded" } });
+    if (!remainingValid) {
+      const hold = await tx.inventoryHold.findFirst({ where: { order: { id: a.orderId } }, select: { id: true } });
+      if (hold) await tx.tableOccupancy.updateMany({ where: { holdId: hold.id, assignmentId: null }, data: { occupancyKey: null } });
+    }
     await tx.show.updateMany({ where: { id: reserved.showId, status: "sold_out" }, data: { status: "on_sale" } });
     await audit(tx, { session: { itemId: a.actorId } }, "refunded", "TicketOrder", a.orderId, null, { amount: reserved.amount, tickets: voided.length }, a.reason);
     await offerFreedSeats(tx, { session: { itemId: a.actorId } }, reserved.showId);
@@ -1215,6 +1446,17 @@ async function refundTicketOrder(_, a, context) {
   return refundOrderInternal(context, { orderId: a.orderId, amountCents: a.amountCents, ticketIds: a.ticketIds, reason: String(a.reason || "").trim() || (() => {
     throw new Error("Reason required");
   })(), idempotencyKey: a.idempotencyKey, approvalId: a.approvalId, actorId: context.session.itemId, threshold: settings?.approvalThresholdCents ?? 1e4 });
+}
+async function retryTicketRefund(_, a, context) {
+  requirePermission(context, "canIssueRefunds");
+  const refund = await context.prisma.refund.findUnique({ where: { id: String(a.refundId || "") } });
+  if (!refund || !["processing", "unknown"].includes(refund.status)) throw new Error("Only a refund that is still being confirmed can be retried");
+  const key = refund.idempotencyKey.replace(/^refund:/, "");
+  const attempt = await context.prisma.idempotencyKey.findUnique({ where: { idempotencyKey: key } });
+  const p2 = attempt?.requestParams;
+  const reserved = attempt?.responseBody;
+  if (!p2 || attempt.requestPath !== "refundTicketOrder" || attempt.recoveryPoint !== "completed" || reserved?.refundId !== refund.id) throw new Error("The original refund request was not found");
+  return refundOrderInternal(context, { orderId: refund.orderId, reason: refund.reason, idempotencyKey: key, actorId: p2.actorId ?? null, threshold: 0, includeCheckedIn: p2.includeCheckedIn === true, retry: true, reserved });
 }
 async function cancelMyTicketOrder(_, a, context) {
   const order = await context.prisma.ticketOrder.findUnique({ where: { orderNumber: a.orderNumber }, include: { show: true } });
@@ -1237,6 +1479,8 @@ var init_checkout = __esm({
     init_paymentProviderAdapter();
     init_checkoutProviderObservation();
     init_paymentState();
+    init_ticketEmail();
+    init_access();
     PROVIDER_CODE = "pp_stripe";
     ticketToken = (ticketCode) => import_node_crypto5.default.createHmac("sha256", process.env.SESSION_SECRET || "").update("ticket\0" + ticketCode).digest("hex");
     providerFor = async (context, codeValue = PROVIDER_CODE) => {
@@ -1303,8 +1547,8 @@ var lifecycle = (values, initial = values[0]) => (0, import_fields2.select)({ ty
 var choice = (values, initial = values[0]) => (0, import_fields2.select)({ type: values.some((value) => /^\d/.test(value)) ? "string" : "enum", options: values.map((value) => ({ label: value.replaceAll("_", " "), value })), defaultValue: initial });
 var unique = () => (0, import_fields2.text)({ isIndexed: "unique", validation: { isRequired: true } });
 var secret = () => (0, import_fields2.text)({ access: { read: () => false, create: () => false, update: () => false } });
-function domainList(fields, permission, commandOnly = false, singleton = false, hooks) {
-  return (0, import_core.list)({ ...hooks ? { hooks } : {}, ...singleton ? { isSingleton: true, graphql: { plural: "VenueSettingsItems" } } : {}, access: { operation: { query: permissions[permission], create: commandOnly ? () => false : permissions[permission], update: commandOnly ? () => false : permissions[permission], delete: () => false } }, fields: { ...fields, ...trackingFields } });
+function domainList(fields, permission, commandOnly = false, singleton = false, hooks, readers = []) {
+  return (0, import_core.list)({ ...hooks ? { hooks } : {}, ...singleton ? { isSingleton: true, graphql: { plural: "VenueSettingsItems" } } : {}, access: { operation: { query: readers.length ? (a) => [permission, ...readers].some((p2) => permissions[p2](a)) : permissions[permission], create: commandOnly ? () => false : permissions[permission], update: commandOnly ? () => false : permissions[permission], delete: () => false } }, ui: { hideCreate: (a) => commandOnly || !permissions[permission](a), hideDelete: true, itemView: { defaultFieldMode: (a) => commandOnly || !permissions[permission](a) ? "read" : "edit" } }, fields: { ...fields, ...trackingFields } });
 }
 
 // features/keystone/models/AuditEvent.ts
@@ -2387,7 +2631,7 @@ var Room = domainList({
   sections: (0, import_fields30.relationship)({ ref: "Section.room", many: true }),
   shows: (0, import_fields30.relationship)({ ref: "Show.room", many: true }),
   templates: (0, import_fields30.relationship)({ ref: "ShowTemplate.room", many: true })
-}, "canManageSettings", false);
+}, "canManageSettings", false, false, void 0, ["canManageShows"]);
 
 // features/keystone/models/Run.ts
 var import_fields31 = require("@keystone-6/core/fields");
@@ -2486,7 +2730,7 @@ var Show = domainList({
       if (resolvedData.room?.disconnect && !resolvedData.room?.connect) addValidationError("A show needs a room");
     }
   }
-});
+}, ["canManageDoor", "canIssueRefunds", "canManageOrders", "canManageChecks"]);
 
 // features/keystone/models/ShowSettlement.ts
 var import_fields35 = require("@keystone-6/core/fields");
@@ -2595,7 +2839,7 @@ var Ticket = domainList({
   transferredFromCode: (0, import_fields40.text)(),
   status: lifecycle(["valid", "checked_in", "void", "refunded"]),
   checkIns: (0, import_fields40.relationship)({ ref: "CheckIn.ticket", many: true })
-}, "canManageDoor", true);
+}, "canManageDoor", true, false, void 0, ["canIssueRefunds"]);
 
 // features/keystone/models/TicketOrder.ts
 var import_fields41 = require("@keystone-6/core/fields");
@@ -2627,7 +2871,7 @@ var TicketOrder = domainList({
   payments: (0, import_fields41.relationship)({ ref: "Payment.order", many: true }),
   redemptions: (0, import_fields41.relationship)({ ref: "PromoRedemption.order", many: true }),
   refunds: (0, import_fields41.relationship)({ ref: "Refund.order", many: true })
-}, "canManageOrders", true);
+}, "canManageOrders", true, false, void 0, ["canManageDoor", "canIssueRefunds"]);
 
 // features/keystone/models/TicketOrderLine.ts
 var import_fields42 = require("@keystone-6/core/fields");
@@ -2643,7 +2887,7 @@ var TicketOrderLine = domainList({
   currencyCode: currency(),
   priceTierId: (0, import_fields42.text)(),
   tickets: (0, import_fields42.relationship)({ ref: "Ticket.line", many: true })
-}, "canManageOrders", true);
+}, "canManageOrders", true, false, void 0, ["canManageDoor", "canIssueRefunds"]);
 
 // features/keystone/models/User.ts
 var import_core17 = require("@keystone-6/core");
@@ -2739,6 +2983,8 @@ var Venue = domainList({
   serviceFeeBps: (0, import_fields44.integer)({ defaultValue: 0 }),
   taxBps: (0, import_fields44.integer)({ defaultValue: 0 }),
   policies: (0, import_fields44.text)(),
+  contactEmail: (0, import_fields44.text)(),
+  contactPhone: (0, import_fields44.text)(),
   rooms: (0, import_fields44.relationship)({ ref: "Room.venue", many: true })
 }, "canManageSettings", false);
 
@@ -2750,6 +2996,13 @@ var import_fields45 = require("@keystone-6/core/fields");
 
 // features/platform/store-settings/lib/icon-registry.ts
 var LOGO_ICONS = [
+  {
+    // A stage microphone on a red disc, for clubs and venues. Same art on light and dark.
+    id: "stage-mic",
+    name: "Stage mic",
+    lightSvg: `<svg fill="none" height="100%" viewBox="0 0 48 48" width="100%" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="24" fill="#d9a441"/><rect x="18.5" y="9" width="11" height="18" rx="5.5" fill="#1a0f08"/><path d="M14 22.5a10 10 0 0 0 20 0" stroke="#1a0f08" stroke-width="3" stroke-linecap="round"/><path d="M24 33v5.5M18.5 38.5h11" stroke="#1a0f08" stroke-width="3" stroke-linecap="round"/></svg>`,
+    darkSvg: `<svg fill="none" height="100%" viewBox="0 0 48 48" width="100%" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="24" fill="#d9a441"/><rect x="18.5" y="9" width="11" height="18" rx="5.5" fill="#1a0f08"/><path d="M14 22.5a10 10 0 0 0 20 0" stroke="#1a0f08" stroke-width="3" stroke-linecap="round"/><path d="M24 33v5.5M18.5 38.5h11" stroke="#1a0f08" stroke-width="3" stroke-linecap="round"/></svg>`
+  },
   {
     id: "3portals",
     name: "3Portals",
@@ -3005,8 +3258,8 @@ var LOGO_ICONS = [
 ];
 
 // features/platform/store-settings/lib/store-logo.ts
-var DEFAULT_STORE_LOGO_ICON = LOGO_ICONS.find((icon) => icon.id === "contrast-ai").lightSvg;
-var DEFAULT_STORE_LOGO_COLOR = "330";
+var DEFAULT_STORE_LOGO_ICON = LOGO_ICONS.find((icon) => icon.id === "stage-mic").lightSvg;
+var DEFAULT_STORE_LOGO_COLOR = "0";
 function normalizeStoreLogoColor(value) {
   const numeric = Number.parseFloat(String(value ?? DEFAULT_STORE_LOGO_COLOR));
   if (!Number.isFinite(numeric)) return DEFAULT_STORE_LOGO_COLOR;
@@ -3278,7 +3531,7 @@ async function showsOnSale(_root, _args, context) {
 }
 async function showAvailability(_root, { showId }, context) {
   await expireHolds(null, { showId }, context);
-  const show = await context.prisma.show.findUnique({ where: { id: showId }, select: { id: true, title: true, status: true, startsAt: true, endsAt: true, ageRestriction: true, publicNote: true, capacity: true, room: { select: { name: true, seatingMode: true, sections: { select: { name: true, tables: { select: { id: true, label: true, seats: true } } } } } }, tiers: { select: { id: true, name: true, priceCents: true, feeCents: true, capacity: true, sold: true, held: true, status: true, isTableTier: true, seatsPerUnit: true, salesStartAt: true, salesEndAt: true } }, lineup: { where: { status: "confirmed" }, select: { role: true, position: true, setMinutes: true, comedian: { select: { stageName: true, bio: true } } }, orderBy: { position: "asc" } }, occupancies: { where: { occupancyKey: { not: null } }, select: { tableId: true } } } });
+  const show = await context.prisma.show.findUnique({ where: { id: showId }, select: { id: true, title: true, status: true, startsAt: true, doorsAt: true, endsAt: true, ageRestriction: true, publicNote: true, capacity: true, room: { select: { name: true, seatingMode: true, sections: { select: { name: true, tables: { select: { id: true, label: true, seats: true } } } } } }, tiers: { select: { id: true, name: true, priceCents: true, feeCents: true, capacity: true, sold: true, held: true, status: true, isTableTier: true, seatsPerUnit: true, salesStartAt: true, salesEndAt: true } }, lineup: { where: { status: "confirmed" }, select: { role: true, position: true, setMinutes: true, comedian: { select: { stageName: true, bio: true } } }, orderBy: { position: "asc" } }, occupancies: { where: { occupancyKey: { not: null } }, select: { tableId: true } } } });
   if (!show || !["on_sale", "sold_out", "doors_open"].includes(show.status)) throw new Error("Show not available");
   return show;
 }
@@ -3573,8 +3826,8 @@ async function updateSlotStatus(_, a, c) {
 }
 async function setSalesWindow(_, a, c) {
   requirePermission(c, "canManageShows");
-  const parse2 = (v) => v ? new Date(v) : null;
-  const start = parse2(a.salesStartAt), end = parse2(a.salesEndAt);
+  const parse3 = (v) => v ? new Date(v) : null;
+  const start = parse3(a.salesStartAt), end = parse3(a.salesEndAt);
   return command(c, "setSalesWindow", a, async (tx) => {
     const first = await tx.priceTier.findUnique({ where: { id: a.tierId } });
     if (!first) throw new Error("Tier not found");
@@ -3788,13 +4041,19 @@ async function closeShow(_, a, c) {
   requirePermission(c, "canManagePayouts");
   return command(c, "closeShow", a, async (tx) => {
     const show = await tx.show.findUnique({ where: { id: a.showId }, include: { settlement: true, lineup: true, run: true } });
-    if (!show || !["in_progress", "completed", "doors_open"].includes(show.status)) throw new Error("Show cannot be closed");
+    const ranUnopened = !!show && ["on_sale", "sold_out"].includes(show.status) && show.startsAt <= /* @__PURE__ */ new Date();
+    if (!show || !(["in_progress", "completed", "doors_open"].includes(show.status) || ranUnopened)) throw new Error("Show cannot be closed");
     if (show.settlement?.status === "closed") throw new Error("Settlement already closed");
     if (await tx.check.count({ where: { showId: show.id, status: { in: ["open", "presented"] } } })) throw new Error("Close all checks first");
     if (await tx.ticketOrder.count({ where: { showId: show.id, status: "pending_payment" } }) || await tx.inventoryHold.count({ where: { showId: show.id, status: "active" } })) throw new Error("Resolve pending payments and holds first");
     if (await tx.refund.count({ where: { order: { showId: show.id }, status: { in: ["processing", "unknown"] } } })) throw new Error("Reconcile refunds first");
     const orders = await tx.ticketOrder.findMany({ where: { showId: show.id, status: { in: ["paid", "partially_refunded", "refunded"] } } });
-    const refunds = await tx.refund.aggregate({ where: { order: { showId: show.id }, status: "succeeded" }, _sum: { amount: true } });
+    const refundRows = await tx.refund.groupBy({ by: ["orderId"], where: { order: { showId: show.id }, status: "succeeded" }, _sum: { amount: true } });
+    const refundedCents = refundRows.reduce((n, r) => {
+      const o = orders.find((x) => x.id === r.orderId);
+      const amt = r._sum.amount || 0;
+      return n + (o && o.totalCents > 0 ? Math.round(amt * (o.totalCents - o.taxCents) / o.totalCents) : amt);
+    }, 0);
     const checks = await tx.check.aggregate({ where: { showId: show.id, status: "paid" }, _sum: { subtotalCents: true, minimumShortfallCents: true, tipCents: true } });
     const comps = await tx.comp.aggregate({ where: { showId: show.id }, _sum: { quantity: true } });
     const performing = show.lineup.filter((s) => ["confirmed", "performed"].includes(s.status));
@@ -3811,7 +4070,7 @@ async function closeShow(_, a, c) {
     const gross = orders.reduce((n, o) => n + o.subtotalCents, 0);
     const fees = orders.reduce((n, o) => n + o.feesCents, 0);
     const discounts = orders.reduce((n, o) => n + o.discountCents, 0);
-    const figures = { ticketGrossCents: gross, feesCents: fees, discountsCents: discounts, refundsCents: refunds._sum.amount || 0, compsCount: comps._sum.quantity || 0, foodBeverageGrossCents: (checks._sum.subtotalCents || 0) - (checks._sum.minimumShortfallCents || 0), minimumShortfallRevenueCents: checks._sum.minimumShortfallCents || 0, tipsCents: checks._sum.tipCents || 0, talentCostCents: talent };
+    const figures = { ticketGrossCents: gross, feesCents: fees, discountsCents: discounts, refundsCents: refundedCents, compsCount: comps._sum.quantity || 0, foodBeverageGrossCents: (checks._sum.subtotalCents || 0) - (checks._sum.minimumShortfallCents || 0), minimumShortfallRevenueCents: checks._sum.minimumShortfallCents || 0, tipsCents: checks._sum.tipCents || 0, talentCostCents: talent };
     const netCents = settlement(figures);
     const data = { ...figures, netCents, currencyCode: "USD", status: "closed", closedById: c.session.itemId };
     const row = show.settlement ? await tx.showSettlement.update({ where: { id: show.settlement.id }, data }) : await tx.showSettlement.create({ data: { ...data, show: { connect: { id: show.id } } } });
@@ -4833,6 +5092,67 @@ async function holderTicket(_, a, c) {
     checkedInAt: ticket.checkIns?.[0]?.at || null,
     seating: tables.length ? { tables: tables.map((t) => `${t.label}${t.section?.name ? " \xB7 " + t.section.name : ""}`), status: ticket.order.tableAssignment.status } : null,
     history: buildHistory([...chain2, ticket])
+  };
+}
+
+// features/keystone/mutations/account.ts
+init_checkout();
+var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+var OWN = ["paid", "partially_refunded", "refunded", "cancelled", "comp"];
+function signedIn(context) {
+  const id2 = context.session?.itemId;
+  if (!id2) throw new Error("Sign in to see your tickets");
+  return String(id2);
+}
+async function registerTicketBuyer(_, a, context) {
+  const name = String(a.name || "").trim();
+  const email = String(a.email || "").trim().toLowerCase();
+  const password2 = String(a.password || "");
+  if (!name) throw new Error("Enter your name");
+  if (!EMAIL.test(email)) throw new Error("Enter a valid email address");
+  if (password2.length < 8) throw new Error("Use at least 8 characters for your password");
+  const sudo = context.sudo();
+  const taken = await sudo.prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } });
+  if (taken) throw new Error("An account with this email already exists. Sign in instead.");
+  const user = await sudo.db.User.createOne({ data: { name, email, password: password2 } });
+  return { id: user.id, email };
+}
+async function myTicketOrders(_, _a, context) {
+  const id2 = signedIn(context);
+  const user = await context.prisma.user.findUnique({ where: { id: id2 }, select: { name: true, email: true } });
+  const recent = Date.now() - 4 * 36e5;
+  const orders = await context.prisma.ticketOrder.findMany({
+    where: { customerId: id2, status: { in: OWN } },
+    orderBy: { show: { startsAt: "desc" } },
+    take: 100,
+    select: {
+      orderNumber: true,
+      status: true,
+      totalCents: true,
+      partySize: true,
+      show: { select: { id: true, title: true, startsAt: true, doorsAt: true, room: { select: { name: true } } } },
+      tickets: { orderBy: { createdAt: "asc" }, select: { ticketCode: true, status: true, transferredFromCode: true, holderName: true } }
+    }
+  });
+  return {
+    name: user?.name || "",
+    email: user?.email || "",
+    orders: orders.map((o) => {
+      const passedOn = new Set(o.tickets.filter((t) => t.transferredFromCode).map((t) => t.transferredFromCode));
+      const mine = o.tickets.filter((t) => !t.transferredFromCode);
+      return {
+        orderNumber: o.orderNumber,
+        upcoming: new Date(o.show.startsAt).getTime() > recent,
+        status: o.status,
+        totalCents: o.totalCents,
+        partySize: o.partySize,
+        show: o.show,
+        tickets: mine.map((t) => {
+          const live = ["valid", "checked_in"].includes(t.status) && !passedOn.has(t.ticketCode);
+          return { ticketCode: t.ticketCode, status: passedOn.has(t.ticketCode) ? "transferred" : t.status, token: live ? ticketToken(t.ticketCode) : null };
+        })
+      };
+    })
   };
 }
 
@@ -5890,7 +6210,9 @@ async function seedClubOperations(_, { template }, context) {
   const food = await db.menuItem.findMany({ where: { category: "food" }, orderBy: { priceCents: "asc" } });
   const settingsRow = await db.venueSettings.findFirst();
   for (let n = 1; n <= 4; n++) {
-    const day = dayOf(new Date(from.getTime() - n * 7 * DAY_MS + 12 * 36e5), tz);
+    let back = new Date(from.getTime() - n * 7 * DAY_MS + 12 * 36e5);
+    while (new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(back) !== "Tue") back = new Date(back.getTime() - DAY_MS);
+    const day = dayOf(back, tz);
     const startsAt = localTime2(day, "20:00", tz);
     const cancelled = n === 4;
     const show = await db.show.create({ data: { roomId: main.id, templateId: tuesday.id, title: tuesday.title, occurrenceKey: `past:${tuesday.id}:${day}`, startsAt, doorsAt: new Date(startsAt.getTime() - 36e5), endsAt: new Date(startsAt.getTime() + 54e5), ageRestriction: "18", capacity: main.capacity, status: cancelled ? "cancelled" : "settled" } });
@@ -6040,7 +6362,7 @@ async function doorBoard(_, a, c) {
         assignments: { where: { status: "seated" }, select: { id: true, status: true, partySize: true, tables: { select: { id: true, label: true } }, ticketOrder: { select: { name: true, orderNumber: true } }, checks: { where: { status: { in: ["open", "presented"] } }, select: { id: true } } } },
         occupancies: { where: { occupancyKey: { not: null } }, select: { table: { select: { id: true } }, hold: { select: { id: true } }, assignment: { select: { id: true } } } },
         orders: { where: { status: { in: ["paid", "partially_refunded", "comp"] }, tableAssignment: null }, take: 100, select: { id: true, name: true, partySize: true, orderNumber: true } },
-        checks: { where: { status: { in: ["open", "presented"] } }, select: { id: true, status: true, guestCount: true, minimumItemsRequired: true, seatingAssignment: { select: { tables: { select: { label: true } } } }, items: { where: { voided: false, countsTowardMinimum: true }, select: { qty: true } } } }
+        checks: { where: { status: { in: ["open", "presented"] } }, orderBy: { createdAt: "asc" }, select: { id: true, status: true, guestCount: true, minimumItemsRequired: true, minimumUnitPriceCents: true, minimumCentsFloor: true, taxBps: true, seatingAssignment: { select: { tables: { select: { label: true } } } }, items: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, qty: true, priceCents: true, voided: true, countsTowardMinimum: true } } } }
       }
     }),
     db.ticket.count({ where: { showId: current.id, status: live } }),
@@ -6056,7 +6378,8 @@ async function doorBoard(_, a, c) {
     heldCount,
     checkedInCount,
     remaining,
-    checks: (s?.checks ?? []).map((k) => ({ id: k.id, status: k.status, guestCount: k.guestCount, seatingAssignment: k.seatingAssignment, minimumItemsMet: k.items.reduce((n, i) => n + (i.qty ?? 0), 0) >= num(k.minimumItemsRequired) }))
+    // the bill lines go only to staff who run checks; the door sees the table, the party and whether the minimum is met
+    checks: (s?.checks ?? []).map((k) => ({ id: k.id, status: k.status, guestCount: k.guestCount, minimumItemsRequired: k.minimumItemsRequired, minimumUnitPriceCents: k.minimumUnitPriceCents, minimumCentsFloor: k.minimumCentsFloor, taxBps: k.taxBps, seatingAssignment: k.seatingAssignment, items: can.checks ? k.items : [], minimumItemsMet: k.items.filter((i) => !i.voided && i.countsTowardMinimum).reduce((n, i) => n + (i.qty ?? 0), 0) >= num(k.minimumItemsRequired) }))
   };
   const term = String(a.term || "").trim().slice(0, 80);
   const found = term ? await db.ticket.findMany({
@@ -6065,7 +6388,8 @@ async function doorBoard(_, a, c) {
     take: 25,
     select: { id: true, ticketCode: true, status: true, holderName: true, order: { select: { orderNumber: true, name: true } } }
   }) : [];
-  return { shows, show, found, can };
+  const menu = can.checks ? await db.menuItem.findMany({ where: { active: true }, orderBy: { name: "asc" }, take: 100, select: { id: true, name: true, priceCents: true } }) : [];
+  return { shows, show, found, can, menu };
 }
 
 // features/keystone/mutations/checkPay.ts
@@ -6293,6 +6617,7 @@ function extendGraphqlSchema(baseSchema) {
         slotInvite(slotId: ID!, token: String!): JSON
         holderTicket(ticketCode: String!, token: String!): JSON
         lookupTicketOrder(email: String!, orderNumber: String!): JSON
+        myTicketOrders: JSON
         ticketOrderConfirmation(orderNumber: String!, orderSecret: String!): JSON
         openMicShows: JSON
         showReport(from: String!, to: String!): JSON
@@ -6363,6 +6688,9 @@ function extendGraphqlSchema(baseSchema) {
         approvePayout(payoutId: ID!, idempotencyKey: String!): JSON
         recordPayoutPaid(payoutId: ID!, method: String!, reference: String!, idempotencyKey: String!): JSON
         refundTicketOrder(orderId: ID!, amountCents: Int, ticketIds: [ID!], reason: String!, approvalId: ID, idempotencyKey: String!): JSON
+        retryTicketRefund(refundId: ID!): JSON
+        emailTicketOrder(orderId: ID!, idempotencyKey: String!): JSON
+        registerTicketBuyer(name: String!, email: String!, password: String!): JSON
         requestApproval(actionType: String!, targetId: String!, reason: String!, amount: Int): JSON
         approveRequest(approvalId: ID!): JSON
         updateActiveUser(data: UserUpdateProfileInput!): User
@@ -6381,6 +6709,7 @@ function extendGraphqlSchema(baseSchema) {
         slotInvite: op(slotInvite),
         holderTicket: op(holderTicket),
         lookupTicketOrder: op(lookupTicketOrder),
+        myTicketOrders: op(myTicketOrders),
         ticketOrderConfirmation: op(ticketOrderConfirmation),
         openMicShows: op(openMicShows),
         matchingManagerApproval: op(matchingManagerApproval),
@@ -6446,6 +6775,9 @@ function extendGraphqlSchema(baseSchema) {
         approvePayout: op(approvePayout),
         recordPayoutPaid: op(recordPayoutPaid),
         refundTicketOrder: op(refundTicketOrder),
+        retryTicketRefund: op(retryTicketRefund),
+        emailTicketOrder: op(emailTicketOrder),
+        registerTicketBuyer: op(registerTicketBuyer),
         requestApproval: op(requestApproval),
         approveRequest: op(approveRequest),
         updateActiveUser: updateActiveUser_default,
@@ -6457,96 +6789,8 @@ function extendGraphqlSchema(baseSchema) {
 }
 
 // features/keystone/lib/mail.ts
-var import_nodemailer = require("nodemailer");
-
-// features/keystone/lib/email-layout.ts
-var SUPPORT_EMAIL = "hello@comedy-club.openship.org";
-var FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
-var C = {
-  canvas: "#f4f4f5",
-  card: "#ffffff",
-  text: "#18181b",
-  muted: "#52525b",
-  subtle: "#71717a",
-  line: "#e4e4e7",
-  panel: "#fafafa",
-  button: "#18181b",
-  buttonText: "#ffffff",
-  link: "#18181b"
-};
-var escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-function storeNameFromEnv(fallback = "Comedy Club") {
-  const match = /^\s*"?([^"<]+?)"?\s*</.exec(process.env.SMTP_FROM || "");
-  return match?.[1]?.trim() || fallback;
-}
-var p = (html, style = "") => `<p class="em-text" style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:24px;color:${C.text};${style}">${html}</p>`;
-var emailParagraph = p;
-var emailMuted = (html) => `<p class="em-muted" style="margin:0 0 16px;font-family:${FONT};font-size:14px;line-height:22px;color:${C.muted};">${html}</p>`;
-function emailButton(label, href) {
-  return `<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:8px 0 24px;">
-<tr><td class="em-btn" align="center" bgcolor="${C.button}" style="border-radius:8px;background:${C.button};">
-<a class="em-btn-a" href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:600;line-height:20px;color:${C.buttonText};text-decoration:none;border-radius:8px;">${escapeHtml(label)}</a>
-</td></tr></table>`;
-}
-function emailLayout(input) {
-  const store = escapeHtml(input.storeName || storeNameFromEnv());
-  const support = escapeHtml(input.supportEmail || SUPPORT_EMAIL);
-  return `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="x-apple-disable-message-reformatting">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
-<title>${escapeHtml(input.title)}</title>
-<style>
-:root { color-scheme: light dark; supported-color-schemes: light dark; }
-body { margin:0; padding:0; -webkit-text-size-adjust:100%; }
-a { color:${C.link}; }
-@media (max-width: 620px) { .em-pad { padding-left:20px !important; padding-right:20px !important; } }
-@media (prefers-color-scheme: dark) {
-  .em-canvas { background:#09090b !important; }
-  .em-card { background:#18181b !important; border-color:#27272a !important; }
-  .em-text { color:#fafafa !important; }
-  .em-muted { color:#a1a1aa !important; }
-  .em-line { border-color:#3f3f46 !important; }
-  .em-panel { background:#27272a !important; border-color:#3f3f46 !important; color:#fafafa !important; }
-  .em-btn { background:#fafafa !important; }
-  .em-btn-a { color:#18181b !important; }
-  .em-link { color:#fafafa !important; }
-}
-[data-ogsc] .em-text { color:#fafafa !important; }
-[data-ogsc] .em-muted { color:#a1a1aa !important; }
-[data-ogsb] .em-canvas { background:#09090b !important; }
-[data-ogsb] .em-card { background:#18181b !important; }
-</style>
-</head>
-<body class="em-canvas" style="margin:0;padding:0;background:${C.canvas};">
-${input.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(input.preheader)}</div>` : ""}
-<table role="presentation" class="em-canvas" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="${C.canvas}" style="background:${C.canvas};">
-<tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:600px;">
-<tr><td class="em-pad" style="padding:8px 32px 20px;font-family:${FONT};font-size:18px;line-height:24px;font-weight:700;letter-spacing:-0.01em;"><span class="em-text" style="color:${C.text};">${store}</span></td></tr>
-<tr><td class="em-card" bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.line};border-radius:12px;">
-<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
-<tr><td class="em-pad" style="padding:32px 32px 16px;">
-<h1 class="em-text" style="margin:0 0 16px;font-family:${FONT};font-size:24px;line-height:32px;font-weight:700;letter-spacing:-0.02em;color:${C.text};">${escapeHtml(input.title)}</h1>
-${input.body}
-</td></tr>
-</table>
-</td></tr>
-<tr><td class="em-pad" style="padding:20px 32px 8px;font-family:${FONT};font-size:13px;line-height:20px;color:${C.subtle};">
-<span class="em-muted" style="color:${C.subtle};">${input.footerNote ? `${input.footerNote}<br>` : ""}Questions? Email <a class="em-link" href="mailto:${support}" style="color:${C.muted};text-decoration:underline;">${support}</a>.<br>${store}</span>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>`;
-}
-
-// features/keystone/lib/mail.ts
+var import_nodemailer2 = require("nodemailer");
+init_email_layout();
 function getBaseUrlForEmails() {
   if (process.env.SMTP_STORE_LINK) {
     return process.env.SMTP_STORE_LINK;
@@ -6554,7 +6798,7 @@ function getBaseUrlForEmails() {
   console.warn("SMTP_STORE_LINK not set. Please add SMTP_STORE_LINK to your environment variables for email links to work properly.");
   return "";
 }
-var transport = (0, import_nodemailer.createTransport)({
+var transport = (0, import_nodemailer2.createTransport)({
   // @ts-ignore
   host: process.env.SMTP_HOST,
   port: process.env.SMTP_PORT,
@@ -6583,7 +6827,7 @@ async function sendPasswordResetEmail(resetToken, to, baseUrl) {
     })
   });
   if (process.env.MAIL_USER?.includes("ethereal.email")) {
-    console.log(`\u{1F4E7} Message Sent!  Preview it at ${(0, import_nodemailer.getTestMessageUrl)(info)}`);
+    console.log(`\u{1F4E7} Message Sent!  Preview it at ${(0, import_nodemailer2.getTestMessageUrl)(info)}`);
   }
 }
 
@@ -6619,7 +6863,7 @@ function withMcpBearerSessions(strategy, listKey = "User") {
 }
 
 // features/keystone/database-url.ts
-var POOL_SIZES = { web: 15, worker: 5 };
+var POOL_SIZES = { web: 5, worker: 2 };
 var OVERRIDE_ENV = {
   web: "DATABASE_CONNECTION_LIMIT",
   worker: "DATABASE_CONNECTION_LIMIT_WORKER"
@@ -6632,9 +6876,15 @@ function pooledDatabaseUrl(url, role = "web") {
   } catch {
     return url;
   }
-  if (parsed.searchParams.has("connection_limit")) return url;
+  if (!parsed.searchParams.has("statement_cache_size")) parsed.searchParams.set("statement_cache_size", "0");
+  let options = parsed.searchParams.get("options") ?? "";
+  if (!/\bjit\s*=/.test(options)) options = `${options} -c jit=off`.trim();
+  if (!/\bidle_session_timeout\s*=/.test(options)) options = `${options} -c idle_session_timeout=60000`.trim();
+  parsed.searchParams.set("options", options);
+  if (!parsed.searchParams.has("max_idle_connection_lifetime")) parsed.searchParams.set("max_idle_connection_lifetime", "30");
+  if (!parsed.searchParams.has("pool_timeout")) parsed.searchParams.set("pool_timeout", "20");
   const override = Number(process.env[OVERRIDE_ENV[role]]);
-  parsed.searchParams.set("connection_limit", String(Number.isInteger(override) && override > 0 ? override : POOL_SIZES[role]));
+  if (!parsed.searchParams.has("connection_limit")) parsed.searchParams.set("connection_limit", String(Number.isInteger(override) && override > 0 ? override : POOL_SIZES[role]));
   return parsed.toString();
 }
 
@@ -6698,12 +6948,74 @@ function throwKeystonePrismaErrors(client) {
   return wrapped;
 }
 
+// features/keystone/lib/graphqlSecurity.ts
+var import_graphql3 = require("graphql");
+var MAX_GRAPHQL_DEPTH = 12;
+function fragmentMap(document) {
+  return new Map(document.definitions.filter((definition) => definition.kind === import_graphql3.Kind.FRAGMENT_DEFINITION).map((fragment) => [fragment.name.value, fragment]));
+}
+var MAX_DEPTH_VALIDATION_WORK = 2e4;
+var DepthBudgetExceeded = class extends Error {
+};
+function selectionDepth(selectionSet, fragments, memo, visiting, work) {
+  if (!selectionSet) return 0;
+  let maximum = 0;
+  for (const selection of selectionSet.selections) {
+    if (++work.count > MAX_DEPTH_VALIDATION_WORK) throw new DepthBudgetExceeded();
+    let depth = 0;
+    if (selection.kind === import_graphql3.Kind.FIELD) depth = 1 + selectionDepth(selection.selectionSet, fragments, memo, visiting, work);
+    else if (selection.kind === import_graphql3.Kind.INLINE_FRAGMENT) depth = selectionDepth(selection.selectionSet, fragments, memo, visiting, work);
+    else {
+      const name = selection.name.value;
+      if (memo.has(name)) depth = memo.get(name) ?? 0;
+      else if (!visiting.has(name)) {
+        visiting.add(name);
+        depth = selectionDepth(fragments.get(name)?.selectionSet, fragments, memo, visiting, work);
+        visiting.delete(name);
+        memo.set(name, depth);
+      }
+    }
+    if (depth > maximum) maximum = depth;
+    if (maximum > MAX_GRAPHQL_DEPTH) return maximum;
+  }
+  return maximum;
+}
+var boundedGraphqlDepthRule = (context) => ({
+  Document(node) {
+    const fragments = fragmentMap(node);
+    const memo = /* @__PURE__ */ new Map();
+    const work = { count: 0 };
+    for (const definition of node.definitions) {
+      if (definition.kind !== import_graphql3.Kind.OPERATION_DEFINITION) continue;
+      try {
+        if (selectionDepth(definition.selectionSet, fragments, memo, /* @__PURE__ */ new Set(), work) > MAX_GRAPHQL_DEPTH) {
+          context.reportError(new import_graphql3.GraphQLError(`GraphQL query depth exceeds ${MAX_GRAPHQL_DEPTH}`, { nodes: definition }));
+        }
+      } catch (error) {
+        if (!(error instanceof DepthBudgetExceeded)) throw error;
+        context.reportError(new import_graphql3.GraphQLError("GraphQL query is too complex", { nodes: definition }));
+        return;
+      }
+    }
+  }
+});
+var rejectIntrospectionInProduction = (context) => ({
+  Field(node) {
+    if (process.env.NODE_ENV === "production" && (node.name.value === "__schema" || node.name.value === "__type")) {
+      context.reportError(new import_graphql3.GraphQLError("GraphQL introspection is disabled in production", { nodes: node }));
+    }
+  }
+});
+
 // features/keystone/index.ts
 var databaseURL = process.env.DATABASE_URL || "file:./keystone.db";
+var production = process.env.NODE_ENV === "production";
+var sessionSecret = process.env.SESSION_SECRET || (production ? "" : "development-only-session-secret-change-me-now");
+if (production && sessionSecret.length < 32) throw new Error("SESSION_SECRET of at least 32 characters is required in production.");
 var sessionConfig = {
   maxAge: 60 * 60 * 24 * 360,
   // How long they stay signed in?
-  secret: process.env.SESSION_SECRET || "this secret should only be used in testing"
+  secret: sessionSecret
 };
 var {
   S3_BUCKET_NAME: bucketName = "keystone-test",
@@ -6770,7 +7082,11 @@ var keystone_default = withAuth(
     // MCP OAuth bearer tokens resolve to the approving user; everything else is unchanged.
     session: withMcpBearerSessions((0, import_session.statelessSessions)(sessionConfig)),
     graphql: {
-      extendGraphqlSchema
+      extendGraphqlSchema,
+      playground: !production,
+      apolloConfig: {
+        validationRules: [boundedGraphqlDepthRule, rejectIntrospectionInProduction]
+      }
     }
   })
 );

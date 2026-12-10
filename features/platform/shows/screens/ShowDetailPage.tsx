@@ -25,7 +25,7 @@ export default async function ShowDetailPage({ params }: { params: Promise<{ id:
       holds(where: { status: { equals: active } }) { id holdKey quantity expiresAt lines { quantity priceTier { name } } }
       orders(orderBy: { createdAt: desc }, take: 50) { id orderNumber name status totalCents partySize }
       assignments { id status tables { label } }
-      checks { id status guestCount minimumItemsRequired minimumItemsMet seatingAssignment { id tables { label } } items { id name qty priceCents voided countsTowardMinimum } }
+      checks { id status guestCount minimumItemsRequired minimumItemsMet taxBps minimumUnitPriceCents minimumCentsFloor seatingAssignment { id tables { label } } items { id name qty priceCents voided countsTowardMinimum } }
       settlement { status netCents }
     } }`, { id },
   );
@@ -112,7 +112,7 @@ export default async function ShowDetailPage({ params }: { params: Promise<{ id:
       {show.checks.length ? (
         <Section title="Checks">
           <div className="space-y-3">
-            {show.checks.map((c: any) => <CheckPanel key={c.id} menu={menuItems} check={{ id: c.id, status: c.status, guestCount: c.guestCount, minimumItemsRequired: c.minimumItemsRequired, minimumItemsMet: c.minimumItemsMet, items: c.items, seat: (c.seatingAssignment?.tables || []).map((t: any) => t.label).join(', ') || 'Table' }} />)}
+            {show.checks.map((c: any) => <CheckPanel key={c.id} menu={menuItems} check={{ id: c.id, status: c.status, guestCount: c.guestCount, minimumItemsRequired: c.minimumItemsRequired, minimumItemsMet: c.minimumItemsMet, items: c.items, taxBps: c.taxBps, minimumUnitPriceCents: c.minimumUnitPriceCents, minimumCentsFloor: c.minimumCentsFloor, seat: (c.seatingAssignment?.tables || []).map((t: any) => t.label).join(', ') || 'Table' }} />)}
           </div>
         </Section>
       ) : null}

@@ -7,15 +7,17 @@ import { DoorScanner } from '../components/DoorScanner';
 import { SeatingBoard } from '../components/SeatingBoard';
 import { ShowSwitcher } from '../components/ShowSwitcher';
 import { GuestSearch, GuestTicketRow } from '../components/GuestList';
+import { CheckPanel } from '../../shows/components/CheckPanel';
 
 export default async function TonightPage({ searchParams }: { searchParams?: Promise<{ show?: string; q?: string }> }) {
   const tz = await venueTimezone();
   const params = (await searchParams) || {};
-  const { doorBoard } = await q<{ doorBoard: { shows: any[]; show: any; found: any[]; can: { door: boolean; checks: boolean; shows: boolean } } }>(
+  const { doorBoard } = await q<{ doorBoard: { shows: any[]; show: any; found: any[]; menu?: any[]; can: { door: boolean; checks: boolean; shows: boolean } } }>(
     `query($id: ID, $term: String) { doorBoard(showId: $id, term: $term) }`,
     { id: params.show || null, term: (params.q || '').trim().slice(0, 80) || null },
   );
   const { shows, show, found, can } = doorBoard;
+  const menu = doorBoard.menu || [];
   if (!show) {
     return <Page title="Tonight"><Empty>No upcoming shows.{can.shows ? ' Open Shows to generate them from a template.' : ''}</Empty></Page>;
   }
@@ -70,13 +72,29 @@ export default async function TonightPage({ searchParams }: { searchParams?: Pro
         {!show.room ? <Empty>This show has no room yet.</Empty> : show.room.seatingMode === 'tables' ? <SeatingBoard showId={show.id} tables={tables} orders={show.orders} seated={show.assignments.map((x: any) => ({ id: x.id, partySize: x.partySize, name: x.ticketOrder?.name || 'Party', orderNumber: x.ticketOrder?.orderNumber || '', tableIds: x.tables.map((t: any) => t.id), tableLabels: x.tables.map((t: any) => t.label), openCheck: x.checks.length > 0 }))} /> : <Empty>General admission room: no table assignments.</Empty>}
       </Section> : null}
 
+      {can.checks ? (() => {
+        const waiting = show.assignments.filter((x: any) => !x.checks.length);
+        return waiting.length ? <Section title="Table service">
+          {waiting.map((x: any) => (
+            <Row key={x.id}>
+              <span className="min-w-0"><span className="font-medium">{x.tables.map((t: any) => t.label).join(', ') || 'Table'}</span> <Meta>{x.ticketOrder?.name || 'Party'} · {x.partySize} guest{x.partySize === 1 ? '' : 's'}</Meta></span>
+              <ActionButton op="openCheck" vars={{ seatingAssignmentId: x.id }}>Open check</ActionButton>
+            </Row>
+          ))}
+        </Section> : null;
+      })() : null}
+
       <Section title="Open checks">
-        {show.checks.length ? show.checks.map((c: any) => (
+        {!show.checks.length ? <Empty>{can.checks ? 'No open checks. Seated parties appear under Table service.' : 'No open checks.'}</Empty> : can.checks ? (
+          <div className="space-y-3">
+            {show.checks.map((c: any) => <CheckPanel key={c.id} menu={menu} check={{ id: c.id, status: c.status, guestCount: c.guestCount, minimumItemsRequired: c.minimumItemsRequired, minimumItemsMet: c.minimumItemsMet, items: c.items, taxBps: c.taxBps, minimumUnitPriceCents: c.minimumUnitPriceCents, minimumCentsFloor: c.minimumCentsFloor, seat: (c.seatingAssignment?.tables || []).map((t: any) => t.label).join(', ') || 'Table' }} />)}
+          </div>
+        ) : show.checks.map((c: any) => (
           <Row key={c.id}>
             <span className="min-w-0"><span className="font-medium">{(c.seatingAssignment?.tables || []).map((t: any) => t.label).join(', ') || 'Table'}</span> <Meta>{c.guestCount} guest{(c.guestCount) === 1 ? '' : 's'} · {c.minimumItemsMet ? 'minimum met' : 'minimum open'}</Meta></span>
-            <span className="inline-flex items-center gap-3"><Status value={c.status} />{can.shows ? <Link className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" href={`/dashboard/platform/shows/${show.id}?check=${c.id}`}>Open</Link> : null}</span>
+            <Status value={c.status} />
           </Row>
-        )) : <Empty>No open checks.</Empty>}
+        ))}
       </Section>
     </Page>
   );
