@@ -19,6 +19,7 @@ const production = process.env.NODE_ENV === "production";
 const sessionSecret = process.env.SESSION_SECRET || (production ? "" : "development-only-session-secret-change-me-now");
 if (production && sessionSecret.length < 32) throw new Error("SESSION_SECRET of at least 32 characters is required in production.");
 
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is required in production");
 const sessionConfig = {
   maxAge: 60 * 60 * 24 * 360, // How long they stay signed in?
   secret: sessionSecret,
