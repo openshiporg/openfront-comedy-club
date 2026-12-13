@@ -14,13 +14,21 @@ type Tier = { id: string; name: string; priceCents: number; feeCents: number; ca
 type Section = { name: string; tables: { id: string; label: string; seats: number; taken: boolean }[] };
 
 const chip = (on: boolean, off?: boolean) => `min-h-11 min-w-12 rounded-full border px-2 py-2 text-sm ${on ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-ink)]' : ''} ${off ? 'opacity-40' : ''}`;
-const seat = (on: boolean, taken: boolean, dim: boolean) => `min-h-11 min-w-12 rounded-xl border px-2 py-1.5 text-sm font-medium transition ${on ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-ink)] shadow-[0_0_18px_-4px_rgba(217,164,65,0.9)]' : taken ? 'cursor-not-allowed border-dashed border-neutral-200 text-neutral-400 line-through' : `border-neutral-300 bg-[var(--sf-raised)] hover:border-[var(--brand-accent)] ${dim ? 'opacity-60' : ''}`}`;
+const seat = (on: boolean, taken: boolean) => `min-h-11 min-w-12 scroll-mb-44 rounded-xl border px-1.5 py-1.5 text-sm font-medium transition ${on ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] text-[var(--brand-ink)] shadow-[0_0_18px_-4px_rgba(217,164,65,0.9)]' : taken ? 'cursor-not-allowed border-dashed border-neutral-200 text-neutral-500 line-through' : 'border-neutral-300 bg-[var(--sf-raised)] text-neutral-900 hover:border-[var(--brand-accent)]'}`;
 const Key = ({ cls, children }: { cls: string; children: React.ReactNode }) => <span className="inline-flex items-center gap-1.5"><span aria-hidden className={`inline-block size-3 rounded ${cls}`} />{children}</span>;
 
 export function HoldForm({ showId, title, startsAt, doorsAt, room, ageRestriction, tiers, sections }: { showId: string; title: string; startsAt?: string; doorsAt?: string | null; room?: string; ageRestriction: string; tiers: Tier[]; sections: Section[] }) {
   const showTime = useShowTime();
   const router = useRouter();
-  const open = tiers.filter((t) => saleState(t) === 'open' && t.sold + t.held < t.capacity);
+  // Tier and room queries need not return the same order. Follow the map for
+  // table tiers while keeping general admission and unmatched tiers in place.
+  const available = tiers.filter((t) => saleState(t) === 'open' && t.sold + t.held < t.capacity);
+  const plan = sections.filter((s) => s.tables.length).map((s) => ({
+    ...s, tier: available.find((t) => t.isTableTier && t.name === s.name),
+  }));
+  const mapped = new Set(plan.flatMap((s) => s.tier ? [s.tier] : []));
+  const ordered = mapped.values();
+  const open = available.map((t) => mapped.has(t) ? ordered.next().value ?? t : t);
   const upcoming = tiers.filter((t) => saleState(t) === 'scheduled');
   const [tierId, setTier] = React.useState(open[0]?.id || '');
   const [qty, setQty] = React.useState(2);
@@ -42,8 +50,6 @@ export function HoldForm({ showId, title, startsAt, doorsAt, room, ageRestrictio
   const mixTotal = mixLines.reduce((n, l) => n + l.quantity, 0);
   const mixCost = mixLines.reduce((n, l) => { const t = tiers.find((x) => x.id === l.tierId)!; return n + l.quantity * (t.priceCents + t.feeCents); }, 0);
   const setQ = (t: Tier, d: number) => setMixQty((m) => { const cur = m[t.id] || 0; const room = t.capacity - t.sold - t.held; const total = Object.values(m).reduce((a, b) => a + b, 0); const next = Math.max(0, Math.min(cur + d, room, cur + (MAX_GROUP_HOLD - total))); return { ...m, [t.id]: next }; });
-  // The room as it is laid out: the stage, then each section that sells whole tables, front to back.
-  const plan = sections.map((s) => ({ ...s, tier: open.find((t) => t.isTableTier && t.name === s.name) })).filter((s) => s.tables.length);
   const showPlan = tableMode && plan.some((s) => s.tier);
   const toggle = (s: (typeof plan)[number], id: string) => {
     if (!s.tier) return;
@@ -102,8 +108,8 @@ export function HoldForm({ showId, title, startsAt, doorsAt, room, ageRestrictio
                       {s.tables.map((t) => {
                         const on = mine && tableIds.includes(t.id);
                         return (
-                          <button key={t.id} type="button" disabled={t.taken || !s.tier} aria-pressed={on} aria-label={`${s.name} table ${t.label}, ${t.seats} seat${t.seats === 1 ? '' : 's'}${t.taken ? ', taken' : ''}`} onClick={() => toggle(s, t.id)} className={seat(on, t.taken || !s.tier, !mine)}>
-                            {t.label}<span className="block text-[11px] font-normal opacity-70">{t.seats} seat{t.seats === 1 ? '' : 's'}</span>
+                          <button key={t.id} type="button" disabled={t.taken || !s.tier} aria-pressed={on} aria-label={`${s.name} table ${t.label}, ${t.seats} seat${t.seats === 1 ? '' : 's'}${t.taken ? ', taken' : ''}`} onClick={() => toggle(s, t.id)} className={seat(on, t.taken || !s.tier)}>
+                            {t.label}<span className="block whitespace-nowrap text-[12px] font-normal leading-4">{t.seats} seat{t.seats === 1 ? '' : 's'}</span>
                           </button>
                         );
                       })}
@@ -121,7 +127,7 @@ export function HoldForm({ showId, title, startsAt, doorsAt, room, ageRestrictio
           <div className="flex flex-wrap gap-2">
             {section.tables.map((t) => (
               <button key={t.id} type="button" disabled={t.taken} aria-pressed={tableIds.includes(t.id)} onClick={() => setTables((p) => (p.includes(t.id) ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={chip(tableIds.includes(t.id), t.taken)}>
-                {t.label}<span className="block text-xs opacity-70">{t.seats} seat{(t.seats) === 1 ? '' : 's'}</span>
+                {t.label}<span className="block whitespace-nowrap text-[12px] leading-4">{t.seats} seat{(t.seats) === 1 ? '' : 's'}</span>
               </button>
             ))}
           </div>
@@ -138,8 +144,8 @@ export function HoldForm({ showId, title, startsAt, doorsAt, room, ageRestrictio
       )}
       {ageRestriction !== 'all' ? <p className="text-sm text-muted-foreground">Guests must be {ageRestriction}+ with valid ID.</p> : null}
       {canMix ? <div><button type="button" className="min-h-11 text-sm underline" onClick={() => { setMix((v) => !v); setError(''); }}>{mix ? 'Back to a single ticket type' : 'Mix ticket types for a group'}</button></div> : null}
-      {/* On a phone this bar stays in view under the room map, so the total and the button are always one tap away. */}
-      <div className="space-y-3 max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-5 max-lg:-mb-5 max-lg:rounded-b-2xl max-lg:border-t max-lg:border-neutral-200 max-lg:bg-[var(--sf-surface)] max-lg:px-5 max-lg:py-3">
+      {/* Leave the map unobstructed until there is a selection to review. */}
+      <div className={`space-y-3 max-lg:border-t max-lg:border-neutral-200 max-lg:bg-[var(--sf-surface)] max-lg:pt-3 ${ready ? 'max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-5 max-lg:px-5 max-lg:pb-3' : ''}`}>
       {ready ? (
         <div className="text-sm" aria-live="polite">
           {!mix && tableMode && picked.length ? <p className="text-neutral-600">{tier!.name} {picked.length === 1 ? 'table' : 'tables'} {picked.map((t) => t.label).join(', ')}</p> : null}

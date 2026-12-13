@@ -28,11 +28,27 @@ export type PublicComedian = { id: string; stageName: string; homeCity: string; 
 export type PublicMenuItem = { id: string; name: string; category: string; priceCents: number; image: string | null };
 export type PublicVenue = { name: string; address: string; policies: string; drinkMinimumItems: number; defaultAgeRestriction: string; contactEmail: string; contactPhone: string };
 
+/** Listing flags omitted by showsOnSale. Only read public shows in this page's result. */
+export async function listingFacts(ids: string[]) {
+  if (!ids.length) return new Map<string, ListingFact>();
+  try {
+    const rows = await keystoneContext.sudo().query.Show.findMany({
+      where: { id: { in: ids }, status: { in: ['on_sale', 'sold_out'] } },
+      take: ids.length, query: 'id status isOpenMic capacity room { capacity }',
+    }) as readonly ListingFact[];
+    return new Map(rows.map((row) => [row.id, row]));
+  } catch {
+    return new Map<string, ListingFact>();
+  }
+}
+
+type ListingFact = { id: string; status: string; isOpenMic: boolean; capacity: number | null; room: { capacity: number | null } | null };
+type Act = { id: string; name: string; role: string; photo: string | null };
 type SlotRow = { role: string; position: number | null; show: { id: string; startsAt: string } | null; comedian: { id: string; stageName: string; homeCity: string; headshot: { url: string } | null } | null };
 type MenuRow = { id: string; name: string; category: string; priceCents: number | null; image: { url: string } | null };
 
 /** Public venue facts for the storefront: the confirmed lineups of shows on sale, the active menu and the venue card. Server only, fixed fields. Read once per request: the layout and the page share one result. */
-export const venueContent = cache(async (): Promise<{ comedians: PublicComedian[]; lineups: Record<string, string[]>; menu: PublicMenuItem[]; venue: PublicVenue | null }> => {
+export const venueContent = cache(async (): Promise<{ comedians: PublicComedian[]; lineups: Record<string, Act[]>; menu: PublicMenuItem[]; venue: PublicVenue | null }> => {
   try {
     const q = keystoneContext.sudo().query;
     const [slots, menu, venues] = await Promise.all([
@@ -45,11 +61,13 @@ export const venueContent = cache(async (): Promise<{ comedians: PublicComedian[
       q.MenuItem.findMany({ where: { active: { equals: true } }, orderBy: [{ category: 'asc' }, { name: 'asc' }], take: 200, query: 'id name category priceCents image { url }' }) as Promise<readonly MenuRow[]>,
       q.Venue.findMany({ take: 1, query: 'name address policies drinkMinimumItems defaultAgeRestriction contactEmail contactPhone' }) as Promise<readonly PublicVenue[]>,
     ]);
-    const lineups: Record<string, string[]> = {};
+    const lineups: Record<string, Act[]> = {};
     const byId = new Map<string, PublicComedian & { at: string; seen: Set<string> }>();
     for (const s of [...slots].sort((a, b) => (a.show?.startsAt || '').localeCompare(b.show?.startsAt || '') || (a.position || 0) - (b.position || 0))) {
       if (!s.show || !s.comedian?.stageName) continue;
-      (lineups[s.show.id] ||= []).push(s.comedian.stageName);
+      (lineups[s.show.id] ||= []).push({
+        id: s.comedian.id, name: s.comedian.stageName, role: s.role, photo: s.comedian.headshot?.url || null,
+      });
       const seen = byId.get(s.comedian.id);
       if (seen) { seen.headliner ||= s.role === 'headliner'; seen.seen.add(s.show.id); continue; }
       byId.set(s.comedian.id, { id: s.comedian.id, stageName: s.comedian.stageName, homeCity: s.comedian.homeCity || '', headshot: s.comedian.headshot?.url || null, nextShowId: s.show.id, nextShowAt: s.show.startsAt, shows: 1, headliner: s.role === 'headliner', at: s.show.startsAt, seen: new Set([s.show.id]) });

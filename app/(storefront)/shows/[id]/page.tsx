@@ -5,6 +5,8 @@ import { getBaseUrl } from '@/features/dashboard/lib/getBaseUrl';
 import { showTime, ageLabel, price } from '@/features/storefront/lib/format';
 import { venueTimeZone, venueContent } from '@/features/storefront/lib/venue';
 import { Initials } from '@/features/storefront/components/Initials';
+import { saleState } from '@/features/keystone/lib/saleWindow';
+import { WaitlistForm } from '@/features/storefront/components/WaitlistForm';
 import { HoldForm } from '@/features/storefront/components/HoldForm';
 import { card, eyebrow } from '@/features/storefront/components/ui';
 
@@ -32,12 +34,12 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
   // Other nights of the same show, so a sold-out or wrong-night visit is one tap from the right one.
   const nights = (all.ok ? all.data.showsOnSale : []).filter((s) => s.title === show.title && s.id !== show.id).slice(0, 6);
   const photo = new Map(content.comedians.map((c) => [c.stageName, c.headshot]));
-  const open = (show.tiers || []).filter((t: any) => t.status === 'on_sale' && t.capacity - t.sold - t.held > 0);
+  const closed = show.status !== 'on_sale' || new Date(show.startsAt) <= new Date();
+  const open = closed ? [] : (show.tiers || []).filter((t: any) => saleState(t) === 'open' && t.capacity - t.sold - t.held > 0);
   const from = Math.min(...open.map((t: any) => t.priceCents)); // every tier is priced per seat, tables too
   const taken = new Set<string>((show.occupancies || []).map((o: any) => o.tableId));
   const lead = (show.lineup || []).find((l: any) => l.role === 'headliner' && photo.get(l.comedian.stageName)) || (show.lineup || []).find((l: any) => photo.get(l.comedian.stageName));
   const leadImg = lead ? photo.get(lead.comedian.stageName) : null;
-  const closed = show.status !== 'on_sale' || new Date(show.startsAt) <= new Date();
   const venue = content.venue;
   // Search engines read this to list the show with its date, place and price.
   const ld = {
@@ -62,7 +64,7 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
           {show.publicNote ? <p className="mt-3 max-w-xl text-sm text-neutral-700">{show.publicNote}</p> : null}
         </div>
       </section>
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_27rem] xl:grid-cols-[minmax(0,1fr)_32rem] lg:items-start">
         <div className="min-w-0 space-y-10">
           {show.lineup?.length ? (
             <section>
@@ -81,7 +83,7 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
           ) : null}
           {nights.length ? (
             <section>
-              <h2 className="mb-4 font-display text-2xl font-medium tracking-tight">More nights</h2>
+              <h2 className="mb-4 font-display text-2xl font-medium tracking-tight">Other showtimes</h2>
               <ul className="flex flex-wrap gap-2">{nights.map((n) => <li key={n.id}><Link href={`/shows/${n.id}`} className="inline-flex min-h-11 items-center rounded-full border border-neutral-300 px-4 text-sm transition hover:border-[var(--brand-accent)] hover:text-[var(--brand-accent)]">{showTime(n.startsAt, 'short', zone)}</Link></li>)}</ul>
             </section>
           ) : null}
@@ -99,7 +101,12 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
           ) : null}
         </div>
         <aside id="tickets" className={`${card} p-5 sm:p-6 max-lg:order-first lg:sticky lg:top-6`}>
-          {closed ? <p className="text-sm text-muted-foreground">{show.status === 'sold_out' ? 'This show is sold out.' : 'Ticket sales have ended for this show.'}</p> : <HoldForm
+          {closed ? (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">{show.status === 'sold_out' ? 'This show is sold out.' : 'Ticket sales have ended for this show.'}</p>
+              {show.status === 'sold_out' && new Date(show.startsAt) > new Date() && <WaitlistForm showId={show.id} title={show.title} />}
+            </div>
+          ) : <HoldForm
             showId={show.id}
             title={show.title}
             startsAt={show.startsAt}
@@ -107,7 +114,7 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
             room={show.room?.name}
             ageRestriction={show.ageRestriction}
             tiers={show.tiers}
-            sections={show.room.seatingMode === 'tables' ? show.room.sections.map((s: any) => ({ name: s.name, tables: s.tables.map((t: any) => ({ ...t, taken: taken.has(t.id) })) })) : []}
+            sections={show.room?.seatingMode === 'tables' ? show.room.sections.map((s: any) => ({ name: s.name, tables: s.tables.map((t: any) => ({ ...t, taken: taken.has(t.id) })) })) : []}
           />}
         </aside>
       </div>

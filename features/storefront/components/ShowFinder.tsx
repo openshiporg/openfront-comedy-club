@@ -1,60 +1,114 @@
 'use client';
 
-import * as React from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { card, sectionTitle } from './ui';
+import { eyebrow } from './ui';
 
-export type FinderShow = { id: string; title: string; when: string; day: string; time?: string; age: string; room: string; from: string; kind: string; lineup?: string; left?: number | null };
+export type FinderShow = {
+  id: string; title: string; day: string; dayLabel: string; time: string; doors: string;
+  age: string; room: string; priceLabel: string; available: boolean; left: number;
+  kind: string; bill: string[][]; lineup: string; portrait: string | null; portraitName: string;
+};
 
-const KINDS = [['all', 'All shows'], ['standup', 'Stand-up'], ['openmic', 'Open mic']] as const;
-const pill = (on: boolean) => `min-h-11 shrink-0 rounded-full border px-4 text-sm transition ${on ? 'border-[var(--brand-accent)] bg-[var(--brand-accent)] font-semibold text-[var(--brand-ink)]' : 'border-neutral-300 text-neutral-700 hover:border-neutral-500'}`;
+const kinds = [['all', 'All shows'], ['standup', 'Stand-up'], ['openmic', 'Open mic']] as const;
 
-/** Every show on sale, grouped by night. Filter by kind and by date; each row carries its lineup, room, price and what is left. */
-export function ShowFinder({ shows, days }: { shows: FinderShow[]; days: string[] }) {
-  const [kind, setKind] = React.useState<string>('all');
-  const [day, setDay] = React.useState('');
-  const hits = shows.filter((s) => (kind === 'all' || s.kind === kind) && (!day || s.day === day));
-  const groups = days.map((d) => ({ day: d, rows: hits.filter((s) => s.day === d) })).filter((g) => g.rows.length);
-  const kinds = KINDS.filter(([k]) => k === 'all' || shows.some((s) => s.kind === k));
+const filterPill = 'min-h-11 max-w-full cursor-pointer rounded-full border border-neutral-300 bg-[var(--sf-surface)] px-4 text-base font-medium text-neutral-950 transition hover:border-[var(--brand-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-accent)]';
+
+// The same title can have different casts, age limits or rooms even on one night.
+function groupBills(shows: FinderShow[]) {
+  const bills = new Map<string, FinderShow[]>();
+  for (const show of shows) {
+    const key = JSON.stringify([show.day, show.title, show.bill, show.age, show.room]);
+    const run = bills.get(key);
+    if (run) run.push(show);
+    else bills.set(key, [show]);
+  }
+  return Array.from(bills.values());
+}
+
+function Showtime({ show, featured }: { show: FinderShow; featured: boolean }) {
+  const solid = featured && show.available;
   return (
-    <section id="find" className="scroll-mt-6">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h2 className={`${sectionTitle} mb-0`}>Find a show</h2>
-        {kinds.length > 2 ? (
-          <div className="inline-flex rounded-full bg-neutral-100 p-1 text-sm" role="tablist" aria-label="Kind of show">
-            {kinds.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`min-h-11 rounded-full px-4 ${kind === k ? 'bg-[var(--sf-surface)] font-medium shadow-sm' : 'text-neutral-500'}`}>{l}</button>)}
+    <Link href={`/shows/${show.id}`} aria-label={`${show.title}, ${show.dayLabel}, show ${show.time}, ${show.room}, ${show.priceLabel}`}
+      className={`group flex min-h-16 items-center justify-between gap-3 rounded-lg border px-4 py-3 transition focus-visible:outline-offset-4 ${solid
+        ? 'border-transparent bg-[var(--brand-accent)] text-[var(--brand-ink)] hover:bg-[var(--brand-accent-hover)]'
+        : 'border-neutral-300 bg-[var(--sf-surface)] text-neutral-950 hover:border-[var(--brand-accent)]'}`}>
+      <span>
+        <span className="block text-lg font-semibold leading-tight tabular-nums">{show.time}</span>
+        {show.doors && <span className="block text-xs">Doors {show.doors}</span>}
+      </span>
+      <span className="ml-auto text-right text-sm font-medium">
+        {show.priceLabel}
+        {show.left > 0 && show.left <= 20 && <span className="block text-xs">{show.left} left</span>}
+      </span>
+      <span aria-hidden className="text-xl transition-transform group-hover:translate-x-0.5">→</span>
+    </Link>
+  );
+}
+
+function Poster({ run, featured, today }: { run: FinderShow[]; featured: boolean; today: string }) {
+  const [show] = run;
+  const info = [show.room, show.age].filter(Boolean).join(' · ');
+  const date = show.day === today ? `Today · ${show.dayLabel}` : show.dayLabel;
+  return (
+    <article className={featured
+      ? 'relative isolate overflow-hidden rounded-2xl bg-[#160c11] lg:grid lg:min-h-[31rem] lg:grid-cols-[55%_45%]'
+      : 'grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 border-b border-neutral-200 py-6 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[9rem_minmax(0,1fr)_22rem] lg:gap-9'}>
+      <div className={featured
+        ? 'relative h-60 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[52%]'
+        : 'relative aspect-[4/5] overflow-hidden rounded-lg bg-neutral-100'}>
+        <img src={show.portrait || '/storefront/stage.webp'} alt={show.portrait ? show.portraitName : ''}
+          loading={featured ? 'eager' : 'lazy'} fetchPriority={featured ? 'high' : 'auto'}
+          className="absolute inset-0 size-full object-cover object-[center_24%]" />
+        {featured && <div className="absolute inset-0 bg-[linear-gradient(0deg,#160c11,transparent_40%)] lg:bg-[linear-gradient(90deg,#160c11,transparent_45%)]" />}
+      </div>
+      <div className={featured ? 'relative -mt-9 self-center px-5 pb-6 sm:px-10 lg:mt-0 lg:py-12' : 'min-w-0'}>
+        <p className={featured ? eyebrow : 'text-xs font-semibold uppercase tracking-wider text-[var(--brand-accent)]'}>{date}</p>
+        <h2 className={`mt-2 break-words font-display font-medium leading-[1.03] tracking-tight text-[#fbf3e8] ${featured ? 'text-4xl sm:text-6xl xl:text-7xl' : 'text-2xl sm:text-4xl'}`}>{show.title}</h2>
+        {show.lineup && <p className={`mt-3 break-words text-neutral-800 ${featured ? 'sm:text-lg' : 'text-sm sm:text-base'}`}>{show.lineup}</p>}
+        <p className="mt-2 text-sm text-neutral-600">{info}</p>
+        {featured && (
+          <div className="mt-6 max-w-md space-y-2">
+            <p className="text-sm font-semibold">{run.length > 1 ? 'Choose a showtime' : 'Showtime'}</p>
+            {run.map((s) => <Showtime key={s.id} show={s} featured />)}
           </div>
-        ) : null}
+        )}
       </div>
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Date">
-        <button type="button" aria-pressed={!day} onClick={() => setDay('')} className={pill(!day)}>Any date</button>
-        {days.map((d) => <button key={d} type="button" aria-pressed={day === d} onClick={() => setDay(day === d ? '' : d)} className={pill(day === d)}>{d}</button>)}
+      {!featured && <div className="col-span-full space-y-2 lg:col-span-1">
+        {run.map((s) => <Showtime key={s.id} show={s} featured={false} />)}
+      </div>}
+    </article>
+  );
+}
+
+export function ShowFinder({ shows, today }: { shows: FinderShow[]; today: string }) {
+  const [kind, setKind] = useState('all');
+  const [day, setDay] = useState('');
+  const days = Array.from(new Map(shows.map((s) => [s.day, s.dayLabel])));
+  const hits = shows.filter((s) => (kind === 'all' || s.kind === kind) && (!day || day === s.day));
+  const runs = groupBills(hits);
+  return (
+    <section id="shows" className="scroll-mt-4 pt-4 sm:pt-7">
+      <div id="find" className="mb-5 flex scroll-mt-4 flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5">
+        <h1 className="font-display text-3xl tracking-tight sm:text-4xl">Shows</h1>
+        <div className="flex max-w-full flex-wrap gap-2">
+          {new Set(shows.map((s) => s.kind)).size > 1 && (
+            <select aria-label="Kind of show" value={kind} onChange={(e) => setKind(e.target.value)} className={filterPill}>
+              {kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          )}
+          <select aria-label="Date" value={day} onChange={(e) => setDay(e.target.value)} className={filterPill}>
+            <option value="">Any date</option>
+            {days.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </div>
       </div>
-      <div className={`${card} divide-y divide-neutral-200`}>
-        {groups.map((g) => (
-          <div key={g.day} className="grid gap-x-6 p-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-5">
-            <p className="pb-1 font-display text-lg text-[var(--brand-accent)] sm:pt-2">{g.day}</p>
-            <ul className="divide-y divide-neutral-100">
-              {g.rows.map((s) => (
-                <li key={s.id}>
-                  <Link href={`/shows/${s.id}`} className="group grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5">
-                    <span className="min-w-0">
-                      <span className="block font-medium text-neutral-950 group-hover:text-[var(--brand-accent)]">{s.title}</span>
-                      <span className="block text-sm text-neutral-500 sm:truncate">{[s.time || s.when, s.room, s.age].filter(Boolean).join(' · ')}</span>
-                      {s.lineup ? <span className="block text-sm text-neutral-600 sm:truncate">{s.lineup}</span> : null}
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
-                      {typeof s.left === 'number' && s.left > 0 && s.left <= 20 ? <span className="rounded-full border border-[var(--brand-accent)]/50 px-2 py-0.5 text-xs font-medium text-[var(--brand-accent)]">{s.left} left</span> : null}
-                      <span className="whitespace-nowrap tabular-nums text-neutral-800">{s.from} <span aria-hidden className="ml-1 inline-block text-[var(--brand-accent)] transition group-hover:translate-x-0.5">→</span></span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-        {!groups.length ? <p className="p-5 text-sm text-neutral-500">No shows match.</p> : null}
-      </div>
+      <p role="status" className="sr-only">{hits.length} performances</p>
+      {runs.map((run, i) => <Poster key={run[0].id} run={run} featured={i === 0} today={today} />)}
+      {!runs.length && <div className="py-10">
+        <p>No shows match these filters.</p>
+        <button type="button" className="min-h-11 text-[var(--brand-accent)] underline" onClick={() => { setDay(''); setKind('all'); }}>Show all performances</button>
+      </div>}
     </section>
   );
 }
