@@ -64,18 +64,24 @@ export function DoorScanner({ showId, startsAt, endsAt }: { showId: string; star
     void (async () => {
       setPending(true);
       try {
-      if (queueRef.current.length || !navigator.onLine) {
+      const deferScan = () => {
         const r = enqueueScan(queueRef.current, scan);
-        if (r.duplicate) { setFeedback({ error: `${shortCode(code)} is already waiting on this device` }); return; }
-        if (r.full) { setFeedback({ error: `The saved-scan limit of ${MAX_QUEUE} is reached. Get back online before scanning more.` }); return; }
-        save(r.queue); setFeedback({ text: `Saved offline: ${shortCode(code)}. It will be checked in when you are back online.`, tone: 'ok' }); if (navigator.onLine) void drain(); return;
+        if (r.duplicate) { setFeedback({ error: `${shortCode(code)} is already waiting. Verify admission before entry.` }); return; }
+        if (r.full) { setFeedback({ error: `Queue full. ${shortCode(code)} was not queued. Check the guest list before retrying.` }); return; }
+        save(r.queue);
+        setFeedback({ text: `${shortCode(code)} queued. Wait for the synced result before entry.`, tone: 'warn' });
+      };
+      if (queueRef.current.length || !navigator.onLine) {
+        deferScan();
+        if (navigator.onLine) void drain();
+        return;
       }
       try {
         const r = await send(scan);
         setFeedback(r.ok ? describeScan(code, r.answer || { result: r.result }) : { error: r.error });
         router.refresh();
       } catch {
-        save(enqueueScan(queueRef.current, scan).queue); setFeedback({ text: `Saved offline: ${shortCode(code)}. It will be checked in when you are back online.`, tone: 'ok' });
+        deferScan();
       }
       } finally { setPending(false); }
     })();
