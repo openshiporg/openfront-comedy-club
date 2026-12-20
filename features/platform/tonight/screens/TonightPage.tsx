@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { q, venueTimezone } from '../../lib/server';
 import { money, when } from '../../lib/format';
 import { Page, Section, Row, Empty, Stat, Status, Meta } from '../../components/ui';
@@ -12,11 +13,14 @@ import { CheckPanel } from '../../shows/components/CheckPanel';
 export default async function TonightPage({ searchParams }: { searchParams?: Promise<{ show?: string; q?: string }> }) {
   const tz = await venueTimezone();
   const params = (await searchParams) || {};
+  if (params.show !== undefined && (typeof params.show !== 'string' || !params.show.trim())) notFound();
   const { doorBoard } = await q<{ doorBoard: { shows: any[]; show: any; found: any[]; menu?: any[]; can: { door: boolean; checks: boolean; shows: boolean } } }>(
     `query($id: ID, $term: String) { doorBoard(showId: $id, term: $term) }`,
     { id: params.show || null, term: (params.q || '').trim().slice(0, 80) || null },
   );
   const { shows, show, found, can } = doorBoard;
+  // A stale link must not open check-in, seating or tabs for a different show.
+  if (params.show !== undefined && show?.id !== params.show) notFound();
   const menu = doorBoard.menu || [];
   if (!show) {
     return <Page title="Tonight"><Empty>No upcoming shows.{can.shows ? ' Open Shows to generate them from a template.' : ''}</Empty></Page>;
