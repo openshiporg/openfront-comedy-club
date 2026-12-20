@@ -82,9 +82,16 @@ function Poster({ run, featured, today }: { run: FinderShow[]; featured: boolean
 }
 
 export function ShowFinder({ shows, today }: { shows: FinderShow[]; today: string }) {
-  const [kind, setKind] = useState('all');
-  const [day, setDay] = useState('');
+  const [selectedKind, setKind] = useState('all');
+  const [selectedDay, setDay] = useState('');
+  const availableKinds = new Set(shows.map(s => s.kind));
   const days = Array.from(new Map(shows.map((s) => [s.day, s.dayLabel])));
+  // A schedule refresh can remove a date or hide the kind menu. Drop only
+  // vanished choices, not a valid combination that happens to have no hits.
+  const kind = availableKinds.has(selectedKind) ? selectedKind : 'all';
+  const day = days.some(([key]) => key === selectedDay) ? selectedDay : '';
+  if (kind !== selectedKind) setKind(kind);
+  if (day !== selectedDay) setDay(day);
   const hits = shows.filter((s) => (kind === 'all' || s.kind === kind) && (!day || day === s.day));
   const runs = groupBills(hits);
   return (
@@ -92,7 +99,7 @@ export function ShowFinder({ shows, today }: { shows: FinderShow[]; today: strin
       <div id="find" className="mb-5 flex scroll-mt-4 flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-5">
         <h1 className="font-display text-3xl tracking-tight sm:text-4xl">Shows</h1>
         <div className="flex max-w-full flex-wrap gap-2">
-          {new Set(shows.map((s) => s.kind)).size > 1 && (
+          {availableKinds.size > 1 && (
             <select aria-label="Kind of show" value={kind} onChange={(e) => setKind(e.target.value)} className={filterPill}>
               {kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
