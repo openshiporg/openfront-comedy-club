@@ -33,13 +33,21 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
   const [zone, content, all, base] = await Promise.all([venueTimeZone(), venueContent(), gqlCall<{ showsOnSale: { id: string; title: string; startsAt: string }[] }>(SHOWS_ON_SALE), getBaseUrl()]);
   // Other nights of the same show, so a sold-out or wrong-night visit is one tap from the right one.
   const nights = (all.ok ? all.data.showsOnSale : []).filter((s) => s.title === show.title && s.id !== show.id).slice(0, 6);
-  const photo = new Map(content.comedians.map((c) => [c.stageName, c.headshot]));
+  // Availability omits performer IDs. Only pair unambiguous slots on this show's own bill.
+  type Slot = { role: string; comedian: { stageName: string } };
+  const slots: Slot[] = show.lineup || [];
+  const acts = content.lineups[show.id] || [];
+  const photos = slots.map(({ role, comedian }) => {
+    const name = comedian.stageName;
+    if (slots.filter(s => s.role === role && s.comedian.stageName === name).length !== 1) return null;
+    const matches = acts.filter(a => a.role === role && a.name === name);
+    return matches.length === 1 ? matches[0].photo : null;
+  });
   const closed = show.status !== 'on_sale' || new Date(show.startsAt) <= new Date();
   const open = closed ? [] : (show.tiers || []).filter((t: any) => saleState(t) === 'open' && t.capacity - t.sold - t.held > 0);
   const from = Math.min(...open.map((t: any) => t.priceCents)); // every tier is priced per seat, tables too
   const taken = new Set<string>((show.occupancies || []).map((o: any) => o.tableId));
-  const lead = (show.lineup || []).find((l: any) => l.role === 'headliner' && photo.get(l.comedian.stageName)) || (show.lineup || []).find((l: any) => photo.get(l.comedian.stageName));
-  const leadImg = lead ? photo.get(lead.comedian.stageName) : null;
+  const leadImg = photos.find((img, i) => img && slots[i].role === 'headliner') || photos.find(Boolean);
   const venue = content.venue;
   // Search engines read this to list the show with its date, place and price.
   const ld = {
@@ -70,7 +78,7 @@ export default async function ShowPage({ params }: { params: Promise<{ id: strin
             <section>
               <h2 className="mb-4 font-display text-2xl font-medium tracking-tight">Lineup</h2>
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">{show.lineup.map((l: any, i: number) => {
-                const img = photo.get(l.comedian.stageName);
+                const img = photos[i];
                 return <li key={i} className="min-w-0">
                   <span className="relative block aspect-[4/5] overflow-hidden rounded-2xl bg-neutral-100">
                     {img ? <img src={img} alt="" loading="lazy" className="size-full object-cover" /> : <Initials name={l.comedian.stageName} className="size-full text-3xl" />}
