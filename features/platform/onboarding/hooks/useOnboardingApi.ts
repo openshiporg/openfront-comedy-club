@@ -55,7 +55,7 @@ export function useOnboardingApi(p: OnboardingApiProps) {
         () => each('templates', 'show templates', data.templates, 'ShowTemplate', (t) => t.title),
         () => each('promoCodes', 'promo codes', data.promoCodes || [], 'PromoCode', (x) => x.code),
         async () => {
-          p.setProgress('Creating shows and history...');
+          p.setProgress('Creating shows...');
           p.setItemLoading('operations', data.operations);
           try {
             await client().request(`mutation Seed($t: String!) { seedClubOperations(template: $t) }`, { t: selectedTemplate });

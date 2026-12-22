@@ -10,7 +10,7 @@ export interface SectionDefinition {
 }
 
 export const CLUB_TEMPLATES: Record<TemplateType, { name: string; description: string; icon: React.ReactNode }> = {
-  full: { name: 'Complete setup', description: 'Venue, rooms, 32 tables, 12 comedians, menu, templates, a headliner run, three weeks of shows and recent history.', icon: <Building2 className="h-5 w-5" /> },
+  full: { name: 'Complete setup', description: 'Venue, rooms, 32 tables, 12 comedians, menu, templates, a headliner run, three weeks of shows.', icon: <Building2 className="h-5 w-5" /> },
   minimal: { name: 'Basic setup', description: 'Venue, one room, one template and two shows.', icon: <Package className="h-5 w-5" /> },
 };
 
@@ -33,7 +33,7 @@ export const SECTION_DEFINITIONS: SectionDefinition[] = [
   { id: 7, type: 'templates', label: 'Show templates' },
   { id: 8, type: 'promoCodes', label: 'Promo codes' },
   { id: 9, type: 'paymentProviders', label: 'Payment providers' },
-  { id: 10, type: 'operations', label: 'Shows and history' },
+  { id: 10, type: 'operations', label: 'Shows' },
 ];
 
 export const SEED_VERSION = (seed as any).venue.name;

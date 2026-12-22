@@ -18,7 +18,7 @@ export function getItemsFromJsonData(data: any, type: string): string[] {
 }
 
 export function getSeedForTemplate(template: TemplateType, seed: any) {
-  if (template === 'full') return { ...seed, operations: 'Shows, lineups, run and history' };
+  if (template === 'full') return { ...seed, operations: 'Shows, lineups and run' };
   const sections = seed.sections.filter((s: any) => MINIMAL.sections.includes(s.name) && MINIMAL.rooms.includes(s.room));
   return {
     ...seed,
