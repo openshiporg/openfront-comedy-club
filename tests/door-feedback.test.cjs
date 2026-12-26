@@ -64,3 +64,70 @@ test('confirmed server result still uses normal feedback', async () => {
   assert.equal(r.feedback.tone, 'ok')
   assert.equal(r.saves, 0)
 })
+
+// Guest-list buttons use the same door commands but don't enqueue or replay them.
+const guest = ts.transpileModule(read('features/platform/tonight/components/GuestList.tsx'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText
+
+async function guestAction(status, reply, nextStatus) {
+  const calls = []
+  let message = '', work, refreshes = 0
+  const ports = {
+    react: { useState: () => [message, text => { message = text }], useTransition: () => [false, fn => { work = fn() }] },
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    'next/navigation': { useRouter: () => ({ refresh: () => refreshes++ }) },
+    '../../actions/commands': { runCommand: async (op, vars) => { calls.push({ op, vars }); return reply() } },
+    '../../components/ActionButton': { pillClass: '' },
+    '../../components/ui': { Status: 'status' },
+    '@/features/keystone/lib/doorQueue': rules,
+  }
+  const mod = {}
+  Function('exports', 'require', guest)(mod, id => ports[id])
+  function render(status) {
+    const tree = mod.GuestTicketRow({ ticket: { id: 't', ticketCode: 'T1', status }, showId: 'show-2' })
+    const nodes = []
+    function visit(node) {
+      if (Array.isArray(node)) return node.forEach(visit)
+      if (!node?.props) return
+      nodes.push(node)
+      visit(node.props.children)
+    }
+    visit(tree)
+    return { button: nodes.find(n => n.type === 'button')?.props, alert: nodes.find(n => n.props.role === 'alert')?.props.children }
+  }
+  render(status).button.onClick()
+  await work
+  assert.equal(refreshes, 1)
+  assert.deepEqual(calls, [status === 'valid'
+    ? { op: 'checkInTicket', vars: { tokenOrCode: 'T1', showId: 'show-2', method: 'manual' } }
+    : { op: 'undoCheckIn', vars: { ticketId: 't', showId: 'show-2', reason: 'Checked in by mistake' } }])
+  return render(nextStatus)
+}
+
+test('a stale undo keeps the refusal and renders the refreshed ticket action', async () => {
+  const row = await guestAction('checked_in', () => ({ ok: false, error: 'Ticket is not checked in' }), 'valid')
+  assert.equal(row.alert, 'Ticket is not checked in')
+  assert.equal(row.button.children, 'Check in')
+})
+
+test('a successful command can still report a duplicate, void or wrong-show ticket', async () => {
+  for (const [result, warning] of [['duplicate', /already admitted/], ['void', /void/], ['wrong_show', /different show/]]) {
+    const row = await guestAction('valid', () => ({ ok: true, data: { result } }), 'checked_in')
+    assert.match(row.alert, warning)
+  }
+})
+
+test('a lost guest-list reply requests fresh state without resending the command', async () => {
+  const row = await guestAction('valid', () => { throw new Error('transport') }, 'valid')
+  assert.match(row.alert, /could not confirm/i)
+})
+
+test('normal guest check-in and undo still follow the refreshed status', async () => {
+  const admitted = await guestAction('valid', () => ({ ok: true, data: { result: 'admitted' } }), 'checked_in')
+  const undone = await guestAction('checked_in', () => ({ ok: true, data: { status: 'valid' } }), 'valid')
+  assert.equal(admitted.button.children, 'Undo check-in')
+  assert.equal(undone.button.children, 'Check in')
+  assert.equal(admitted.alert, undefined)
+  assert.equal(undone.alert, undefined)
+})
